@@ -26,7 +26,7 @@ export function Intro() {
     <div
       aria-hidden="true"
       onClick={() => setVisivel(false)}
-      className="intro fixed inset-0 z-50 flex flex-col items-center justify-center gap-6"
+      className="intro brand-glow fixed inset-0 z-50 flex flex-col items-center justify-center gap-6"
     >
       <div className="intro-gota rounded-full bg-canvas p-8 shadow-[0_24px_48px_-12px_oklch(0.2_0.05_165/0.5)]">
         <LogoMark className="h-28 w-28" />

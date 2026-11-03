@@ -57,22 +57,29 @@ export function Account() {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-2xl font-bold text-ink">Olá, {user.name.split(" ")[0]}!</p>
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden="true"
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-brand text-2xl font-bold text-on-brand"
+        >
+          {user.name.trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="text-2xl font-bold text-ink">Olá, {user.name.split(" ")[0]}!</p>
+          <span className="mt-1 inline-block rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong">
+            {user.roles.map((role) => roleLabel[role]).join(", ")}
+          </span>
+        </div>
+      </div>
 
-      <dl className="flex flex-col gap-4 rounded-2xl bg-surface p-5 ring-1 ring-line">
-        <div>
+      <dl className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line sm:bg-sunk">
+        <div className="px-5 py-4">
           <dt className="text-sm text-muted">Nome</dt>
           <dd className="font-semibold text-ink">{user.name}</dd>
         </div>
-        <div>
+        <div className="px-5 py-4">
           <dt className="text-sm text-muted">E-mail</dt>
-          <dd className="font-semibold text-ink">{user.email}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">Tipo de conta</dt>
-          <dd className="font-semibold text-ink">
-            {user.roles.map((role) => roleLabel[role]).join(", ")}
-          </dd>
+          <dd className="break-all font-semibold text-ink">{user.email}</dd>
         </div>
       </dl>
 

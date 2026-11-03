@@ -32,13 +32,17 @@ body {
   sem recalcular o layout, então fica liso até em celular simples.
   Curva ease-out: começa rápido e desacelera, como um objeto real caindo.
 */
-.intro {
-  /* Verde com luz no centro e bordas mais escuras, como um holofote suave */
+/* Verde com luz no centro e bordas mais escuras, como um holofote suave.
+   Usado na intro e no topo das telas de conta. */
+.brand-glow {
   background: radial-gradient(
     ellipse at 50% 42%,
     oklch(0.56 0.1 162),
     oklch(0.44 0.09 165) 70%
   );
+}
+
+.intro {
   animation: intro-sair 400ms cubic-bezier(0.4, 0, 1, 1) 2000ms forwards;
 }
 .intro-gota {
