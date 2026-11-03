@@ -4,11 +4,13 @@ import br.com.fuelfinder.identity.adapter.security.ActiveSessionTokenValidator;
 import br.com.fuelfinder.identity.adapter.security.JwtAccessTokenIssuer;
 import br.com.fuelfinder.identity.application.port.out.AccessTokenIssuer;
 import br.com.fuelfinder.identity.application.port.out.SessionRepository;
+import br.com.fuelfinder.shared.infrastructure.security.RouteAuthorization;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -53,6 +55,8 @@ public class IdentitySecurityConfiguration {
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout"
     };
+
+    private static final String ADMIN_ROUTES = "/api/v1/admin/**";
 
     private static final String[] API_DOCS = {
             "/v3/api-docs/**",
@@ -114,7 +118,8 @@ public class IdentitySecurityConfiguration {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtDecoder jwtDecoder
+            JwtDecoder jwtDecoder,
+            ObjectProvider<RouteAuthorization> moduleRoutes
     ) throws Exception {
         JwtGrantedAuthoritiesConverter authorities =
                 new JwtGrantedAuthoritiesConverter();
@@ -135,12 +140,20 @@ public class IdentitySecurityConfiguration {
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS)
-                        .permitAll()
-                        .requestMatchers(API_DOCS).permitAll()
-                        .requestMatchers("/error").permitAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    auth
+                            .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS)
+                            .permitAll()
+                            .requestMatchers(API_DOCS).permitAll()
+                            .requestMatchers("/error").permitAll()
+                            .requestMatchers(ADMIN_ROUTES).hasRole("ADMIN");
+
+                    // Rotas publicas declaradas pelos modulos.
+                    moduleRoutes.orderedStream()
+                            .forEach(routes -> routes.configure(auth));
+
+                    auth.anyRequest().authenticated();
+                })
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt
                                 .decoder(jwtDecoder)
