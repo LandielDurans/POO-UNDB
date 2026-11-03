@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,11 @@ export function RegisterForm() {
     return (
       <Alert tone="success" title="Conta criada!">
         Enviamos um link de confirmação para <strong>{email}</strong>. Abra o e-mail para ativar
-        sua conta.
+        sua conta e depois{" "}
+        <Link href="/login" className="font-medium text-brand underline">
+          entre aqui
+        </Link>
+        .
       </Alert>
     );
   }
@@ -89,6 +94,13 @@ export function RegisterForm() {
       <Button type="submit" loading={status === "submitting"} className="mt-2">
         Criar conta
       </Button>
+
+      <p className="text-center text-sm text-muted">
+        Já tem conta?{" "}
+        <Link href="/login" className="font-semibold text-brand-strong underline">
+          Entrar
+        </Link>
+      </p>
     </form>
   );
 }

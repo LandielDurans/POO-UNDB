@@ -34,8 +34,8 @@ export function VerifyEmail() {
     return (
       <Alert tone="success" title="E-mail confirmado!">
         Sua conta está ativa.{" "}
-        <Link href="/" className="font-medium text-brand underline">
-          Voltar ao início
+        <Link href="/login" className="font-medium text-brand underline">
+          Entrar agora
         </Link>
       </Alert>
     );

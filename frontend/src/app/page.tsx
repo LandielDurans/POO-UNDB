@@ -17,10 +17,10 @@ export default function HomePage() {
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pt-6">
         <Logo />
         <Link
-          href="/cadastro"
+          href="/login"
           className="rounded-full px-4 py-2 text-sm font-semibold text-brand-strong transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          Criar conta
+          Entrar
         </Link>
       </header>
 
