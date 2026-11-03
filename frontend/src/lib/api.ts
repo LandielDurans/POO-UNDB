@@ -58,16 +58,25 @@ export async function authRequest<T>(path: string, init: RequestInit = {}): Prom
   }
 }
 
-async function refresh(refreshToken: string): Promise<AuthTokens> {
-  try {
-    const tokens = await postJson<AuthTokens>("/api/v1/auth/refresh", { refreshToken });
-    saveSession(tokens);
-    return tokens;
-  } catch (error) {
-    // refresh inválido ou vencido: a sessão acabou, precisa logar de novo
-    clearSession();
-    throw error;
-  }
+// O refresh token só pode ser usado uma vez. Se duas chamadas derem 401 juntas,
+// as duas esperam o mesmo refresh em vez de mandar o token repetido.
+let refreshing: Promise<AuthTokens> | null = null;
+
+function refresh(refreshToken: string): Promise<AuthTokens> {
+  refreshing ??= postJson<AuthTokens>("/api/v1/auth/refresh", { refreshToken })
+    .then((tokens) => {
+      saveSession(tokens);
+      return tokens;
+    })
+    .catch((error) => {
+      // refresh inválido ou vencido: a sessão acabou, precisa logar de novo
+      clearSession();
+      throw error;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
 }
 
 function withToken(init: RequestInit, accessToken: string): RequestInit {
