@@ -83,7 +83,7 @@ export function RegisterForm() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         error={errors.password}
-        hint={`Mínimo de ${PASSWORD_MIN} caracteres. Uma frase funciona bem.`}
+        hint={`Mínimo de ${PASSWORD_MIN} caracteres. Misture letras e números.`}
       />
 
       <Button type="submit" loading={status === "submitting"} className="mt-2">
