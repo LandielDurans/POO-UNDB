@@ -16,7 +16,7 @@ services:
     environment:
       NODE_ENV: development
       NEXT_TELEMETRY_DISABLED: "1"
-      BACKEND_URL: http://host.docker.internal:8080/
+      BACKEND_URL: http://host.docker.internal:8080
       WATCHPACK_POLLING: "true"
 
     volumes:

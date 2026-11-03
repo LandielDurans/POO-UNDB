@@ -1,4 +1,5 @@
-import type { Problem } from "@/types/identity";
+import { clearSession, getSession, saveSession } from "@/lib/session";
+import type { AuthTokens, Problem } from "@/types/identity";
 
 // Erro da API com status HTTP, para a tela decidir a mensagem certa.
 export class ApiError extends Error {
@@ -8,17 +9,16 @@ export class ApiError extends Error {
   ) {
     super(problem?.detail ?? problem?.title ?? `Erro HTTP ${status}`);
   }
+
+  get code() {
+    return this.problem?.code;
+  }
 }
 
-// POST com JSON. Respostas sem corpo (204) devolvem undefined.
-export async function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+async function request<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    response = await fetch(path, init);
   } catch {
     // Falha de rede: backend fora do ar ou sem conexão.
     throw new ApiError(0);
@@ -29,6 +29,59 @@ export async function postJson<TResponse>(path: string, body: unknown): Promise<
     throw new ApiError(response.status, problem);
   }
 
-  if (response.status === 204) return undefined as TResponse;
-  return response.json() as Promise<TResponse>;
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+// POST com JSON. Respostas sem corpo (204) devolvem undefined.
+export function postJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Chamada de rota protegida: manda o access token no header.
+// Se der 401 (token de 15 min venceu), renova com o refresh token e tenta de novo uma vez.
+export async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const session = getSession();
+  if (!session) throw new ApiError(401);
+
+  try {
+    return await request<T>(path, withToken(init, session.accessToken));
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+
+    const renewed = await refresh(session.refreshToken);
+    return request<T>(path, withToken(init, renewed.accessToken));
+  }
+}
+
+// O refresh token só pode ser usado uma vez. Se duas chamadas derem 401 juntas,
+// as duas esperam o mesmo refresh em vez de mandar o token repetido.
+let refreshing: Promise<AuthTokens> | null = null;
+
+function refresh(refreshToken: string): Promise<AuthTokens> {
+  refreshing ??= postJson<AuthTokens>("/api/v1/auth/refresh", { refreshToken })
+    .then((tokens) => {
+      saveSession(tokens);
+      return tokens;
+    })
+    .catch((error) => {
+      // refresh inválido ou vencido: a sessão acabou, precisa logar de novo
+      clearSession();
+      throw error;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+function withToken(init: RequestInit, accessToken: string): RequestInit {
+  return {
+    ...init,
+    headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
+  };
 }
