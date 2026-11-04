@@ -7,3 +7,6 @@ target/
 .env
 .env.
 !.env.example
+
+# Dados do OpenStreetMap: nunca versionar (repo publico; licenca ODbL)
+**/*.osm.pbf
