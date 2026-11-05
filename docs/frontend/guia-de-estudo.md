@@ -145,3 +145,12 @@ Perguntas que podem cair:
 - Rota no mapa dentro do app (branch `feat/navigation-graphhopper`).
 - Preço dos combustíveis e cálculo de economia: o backend ainda não tem.
 - CI do front (lint + build) no GitHub Actions.
+
+## 9. Busca melhorada
+
+- **Atualiza sozinho** (`src/lib/use-auto-refresh.ts`): busca de novo a cada 2 min e quando a pessoa volta pra aba. Assim um posto que fecha às 22h não fica "Aberto agora" numa tela esquecida aberta. Quem decide aberto/fechado continua sendo o backend.
+- **Postos parecidos** (`src/lib/search-words.ts`): se a frase inteira não acha nada, tira palavras que não ajudam ("posto", "de", "da"...) e busca cada palavra separada. Quem bate com mais palavras aparece primeiro.
+- **Busca por voz** (`src/lib/use-voice-search.ts`): usa a Web Speech API do próprio navegador, em pt-BR, sem biblioteca nem chave. No Firefox não existe, então o botão do microfone nem aparece. O painel animado é o componente `components/ui/ai-voice-input.tsx` (baseado no AIVoiceInput do shadcn), ligado ao microfone de verdade.
+- **Ilustração do posto** (`components/station-cover.tsx`): desenho em SVG no lugar da foto, com a cor mudando pela bandeira. Quando o backend tiver foto, troca.
+- **Tipo de posto** (Posto, Eletroposto, Híbrido): o seletor já existe, mas eletroposto e híbrido mostram "em breve" porque o backend ainda não tem esse campo.
+- `cn()` em `src/lib/utils.ts`: junta classes do Tailwind sem conflito (padrão do shadcn).
