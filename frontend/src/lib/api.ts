@@ -33,6 +33,10 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return request<T>(path, { signal });
+}
+
 // POST com JSON. Respostas sem corpo (204) devolvem undefined.
 export function postJson<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, {

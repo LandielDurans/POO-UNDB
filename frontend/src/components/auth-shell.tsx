@@ -20,10 +20,8 @@ export function AuthShell({
           aria-label="FuelFinder, página inicial"
           className="mx-auto flex w-fit flex-col items-center gap-3 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lane"
         >
-          <span className="rounded-full bg-canvas p-3 shadow-[0_12px_24px_-8px_oklch(0.2_0.05_165/0.5)]">
-            <LogoMark className="h-12 w-12" />
-          </span>
-          <span className="text-2xl font-bold tracking-tight text-on-brand">
+          <LogoMark className="h-20 w-[4.5rem] drop-shadow-[0_10px_14px_oklch(0.2_0.05_165/0.45)]" />
+          <span className="text-2xl font-extrabold tracking-tight text-on-brand">
             Fuel<span className="text-lane">Finder</span>
           </span>
         </Link>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ExemploComparacao } from "@/components/exemplo-comparacao";
 import { Intro } from "@/components/intro";
-import { Logo } from "@/components/logo";
+import { SiteHeader } from "@/components/site-header";
 import { primaryButton } from "@/components/ui/button";
 
 const passos = [
@@ -14,15 +14,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       <Intro />
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pt-6">
-        <Logo />
-        <Link
-          href="/login"
-          className="rounded-full px-4 py-2 text-sm font-semibold text-brand-strong transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Entrar
-        </Link>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto grid max-w-5xl gap-12 px-4 pb-16 pt-10 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-16 lg:pt-20">
         <section>
@@ -34,10 +26,15 @@ export default function HomePage() {
             compensa de verdade.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link href="/cadastro" className={primaryButton}>
-              Bora começar
+            <Link href="/postos" className={primaryButton}>
+              Buscar postos
             </Link>
-            <span className="text-sm text-muted">É rapidinho, menos de 1 minuto.</span>
+            <Link
+              href="/cadastro"
+              className="inline-flex h-12 items-center rounded-full px-5 font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              Criar conta
+            </Link>
           </div>
         </section>
 
