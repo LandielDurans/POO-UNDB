@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { StationCover } from "@/components/station-cover";
 import { StationStatus } from "@/components/station-status";
 import { primaryButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { getStation } from "@/lib/station-api";
 import { formatHours } from "@/lib/station-format";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 import type { Station } from "@/types/station";
 
 type State = { kind: "loading" } | { kind: "found"; station: Station } | { kind: "not-found" } | { kind: "error" };
@@ -15,15 +17,23 @@ type State = { kind: "loading" } | { kind: "found"; station: Station } | { kind:
 export function StationDetails({ id }: { id: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
-  useEffect(() => {
-    getStation(id)
-      .then((station) => setState({ kind: "found", station }))
-      .catch((error) => {
-        // 404 = posto não existe ou foi inativado
-        const notFound = error instanceof ApiError && (error.status === 404 || error.status === 400);
-        setState({ kind: notFound ? "not-found" : "error" });
-      });
-  }, [id]);
+  const load = useCallback(
+    (silent: boolean) => {
+      getStation(id)
+        .then((station) => setState({ kind: "found", station }))
+        .catch((error) => {
+          // na atualização automática, um erro passageiro não apaga o que já está na tela
+          if (silent) return;
+          // 404 = posto não existe ou foi inativado
+          const notFound = error instanceof ApiError && (error.status === 404 || error.status === 400);
+          setState({ kind: notFound ? "not-found" : "error" });
+        });
+    },
+    [id],
+  );
+
+  useEffect(() => load(false), [load]);
+  useAutoRefresh(() => load(true));
 
   if (state.kind === "loading") {
     return (
@@ -62,7 +72,12 @@ export function StationDetails({ id }: { id: string }) {
         ← Voltar pra busca
       </Link>
 
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+      <StationCover
+        seed={station.brand ?? station.name}
+        className="mt-4 aspect-[16/7] w-full overflow-hidden rounded-2xl ring-1 ring-line"
+      />
+
+      <div className="mt-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-ink">{station.name}</h1>
           {station.brand ? <p className="mt-1 font-medium text-brand-strong">{station.brand}</p> : null}
