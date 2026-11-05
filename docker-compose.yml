@@ -46,6 +46,45 @@ services:
       - fuelfinder_network
 
   # ========================================
+  # ROUTING — GraphHopper (auto-hospedado)
+  # ========================================
+  # Imagem comunitaria israelhikingmap/graphhopper:12.0-pre3, fixada por
+  # digest (corrige a falha GHSA-mg8w-mq9r-f9c6 das versoes ate 11.0).
+  # Sem autenticacao propria: so a rede interna e 127.0.0.1 o alcancam.
+  graphhopper:
+    image: israelhikingmap/graphhopper@sha256:e5bfc3e2b7f5435ef7963e89a3a47cf8e6cf4b880b0e58514fb3c88572470ab3
+    restart: unless-stopped
+
+    entrypoint: ["/bin/sh", "/opt/fuelfinder/start.sh"]
+
+    environment:
+      JAVA_OPTS: ${GRAPHHOPPER_JAVA_OPTS:--Xmx1g -Xms1g}
+      GRAPHHOPPER_OSM_URL: ${GRAPHHOPPER_OSM_URL:-https://download.openstreetmap.fr/extracts/south-america/brazil/northeast/maranhao-latest.osm.pbf}
+      GRAPHHOPPER_OSM_MD5_URL: ${GRAPHHOPPER_OSM_MD5_URL:-}
+
+    # Porta de admin (8990: /metrics, /threads) nunca e publicada.
+    ports:
+      - "127.0.0.1:${GRAPHHOPPER_PORT:-8989}:8989"
+
+    volumes:
+      - fuelfinder_graphhopper_data:/data
+      - ./backend/infra/graphhopper/config.yml:/opt/fuelfinder/config.yml:ro
+      - ./backend/infra/graphhopper/start.sh:/opt/fuelfinder/start.sh:ro
+
+    # As portas so abrem depois da importacao do mapa.
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8989/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+
+    mem_limit: ${GRAPHHOPPER_MEM_LIMIT:-1536m}
+
+    networks:
+      - fuelfinder_network
+
+  # ========================================
   # BACKEND — Spring Boot / Java 21
   # ========================================
   backend:
@@ -71,8 +110,24 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
       JWT_ISSUER: ${JWT_ISSUER:-fuelfinder}
 
+      # Conta SUPER_ADMIN inicial (opcional): sem ela nao ha quem
+      # cadastre postos na stack Docker.
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-}
+      SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME:-Super Admin}
+
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       VERIFICATION_LINK_BASE_URL: ${VERIFICATION_LINK_BASE_URL:-http://localhost:3000/verificar-email}
+
+      # Sem depends_on: login e postos funcionam enquanto o mapa importa;
+      # nesse intervalo a rota responde 503 ROUTING_UNAVAILABLE.
+      GRAPHHOPPER_URL: http://graphhopper:8989
+      GRAPHHOPPER_CONNECT_TIMEOUT: ${GRAPHHOPPER_CONNECT_TIMEOUT:-PT2S}
+      GRAPHHOPPER_READ_TIMEOUT: ${GRAPHHOPPER_READ_TIMEOUT:-PT5S}
+      GRAPHHOPPER_MAX_CONCURRENT_REQUESTS: ${GRAPHHOPPER_MAX_CONCURRENT_REQUESTS:-8}
+
+      OPENAPI_ENABLED: ${OPENAPI_ENABLED:-false}
+      SWAGGER_UI_ENABLED: ${SWAGGER_UI_ENABLED:-false}
 
     depends_on:
       postgres:
@@ -123,6 +178,9 @@ services:
 volumes:
   fuelfinder_postgres_data:
     name: ${POSTGRES_VOLUME_NAME:-fuelfinder_postgres_data}
+
+  fuelfinder_graphhopper_data:
+    name: ${GRAPHHOPPER_VOLUME_NAME:-fuelfinder_graphhopper_data}
 
   frontend_node_modules:
   frontend_next_cache:

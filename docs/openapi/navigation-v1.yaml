@@ -1,0 +1,245 @@
+openapi: 3.1.0
+
+info:
+  title: FuelFinder Navigation API
+  version: 0.1.0
+  description: >
+    Car route from the user's current position to an active
+    station, computed by a self-hosted GraphHopper. Stateless:
+    to recalculate, call again with the current position. The
+    position travels only in the request body and is never
+    stored or logged.
+
+tags:
+  - name: Navigation
+    description: Car routes to stations
+
+paths:
+  /api/v1/navigation/routes:
+    post:
+      tags: [Navigation]
+      summary: Car route from the user's position to a station
+      operationId: planRoute
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteRequest'
+      responses:
+        '200':
+          description: Route calculated (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteResponse'
+        '400':
+          description: Invalid body, coordinates or station id
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Missing or invalid access token (UNAUTHENTICATED)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Unknown or inactive station (STATION_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: >
+            No route: ORIGIN_NOT_ROUTABLE, DESTINATION_NOT_ROUTABLE
+            or ROUTE_NOT_FOUND. Includes externalLinks.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/RoutingProblem'}
+        '503':
+          description: >
+            Routing unavailable (ROUTING_UNAVAILABLE): engine down,
+            still importing the map, or at its concurrency limit.
+            Includes externalLinks.
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again
+              schema: {type: integer, example: 30}
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/RoutingProblem'}
+        '504':
+          description: Routing timed out (ROUTING_TIMEOUT). Includes externalLinks.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/RoutingProblem'}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RouteRequest:
+      type: object
+      additionalProperties: false
+      required: [stationId, origin]
+      properties:
+        stationId:
+          type: string
+          format: uuid
+        origin:
+          type: object
+          additionalProperties: false
+          required: [latitude, longitude]
+          properties:
+            latitude: {type: number, minimum: -90, maximum: 90, example: -2.5307}
+            longitude: {type: number, minimum: -180, maximum: 180, example: -44.3068}
+
+    Maneuver:
+      type: string
+      enum:
+        - CONTINUE
+        - TURN_SLIGHT_LEFT
+        - TURN_LEFT
+        - TURN_SHARP_LEFT
+        - TURN_SLIGHT_RIGHT
+        - TURN_RIGHT
+        - TURN_SHARP_RIGHT
+        - KEEP_LEFT
+        - KEEP_RIGHT
+        - U_TURN
+        - U_TURN_LEFT
+        - U_TURN_RIGHT
+        - ENTER_ROUNDABOUT
+        - LEAVE_ROUNDABOUT
+        - FERRY
+        - VIA_REACHED
+        - ARRIVE
+        - UNKNOWN
+
+    Instruction:
+      type: object
+      required: [text, streetName, maneuver, distanceMeters, durationSeconds, pointRange]
+      properties:
+        text:
+          type: string
+          description: Brazilian Portuguese, ready to show or speak
+          example: Vire à esquerda na Avenida Jerônimo de Albuquerque
+        streetName: {type: string}
+        maneuver: {$ref: '#/components/schemas/Maneuver'}
+        distanceMeters: {type: integer}
+        durationSeconds: {type: integer}
+        pointRange:
+          type: array
+          description: '[first, last] indexes into geometry.coordinates'
+          items: {type: integer}
+          minItems: 2
+          maxItems: 2
+        exitNumber:
+          type: [integer, 'null']
+          description: >
+            Roundabout exit. Null when not applicable, or when the
+            route ends inside the roundabout before any exit.
+
+    ExternalLinks:
+      type: object
+      description: Open the destination in an external app (station position only)
+      required: [googleMaps, waze]
+      properties:
+        googleMaps:
+          type: string
+          example: https://www.google.com/maps/dir/?api=1&destination=-2.494500%2C-44.247000&travelmode=driving&dir_action=navigate
+        waze:
+          type: string
+          example: https://waze.com/ul?ll=-2.494500%2C-44.247000&navigate=yes
+
+    RouteResponse:
+      type: object
+      required: [station, distanceMeters, durationSeconds, bbox, geometry, instructions, externalLinks, attribution, calculatedAt]
+      properties:
+        station:
+          type: object
+          properties:
+            id: {type: string, format: uuid}
+            name: {type: string}
+            address:
+              type: object
+              properties:
+                street: {type: string}
+                city: {type: string}
+                state: {type: string}
+            location:
+              type: object
+              properties:
+                latitude: {type: number}
+                longitude: {type: number}
+            operatingStatus:
+              type: string
+              enum: [OPEN, CLOSED, TEMPORARILY_CLOSED]
+        distanceMeters: {type: integer, example: 10805}
+        durationSeconds: {type: integer, example: 802}
+        bbox:
+          type: array
+          description: '[minLongitude, minLatitude, maxLongitude, maxLatitude]'
+          items: {type: number}
+          minItems: 4
+          maxItems: 4
+        geometry:
+          type: object
+          description: >
+            GeoJSON LineString with [longitude, latitude] coordinates.
+            Starts at the road point nearest the origin.
+          required: [type, coordinates]
+          properties:
+            type: {type: string, const: LineString}
+            coordinates:
+              type: array
+              minItems: 2
+              items:
+                type: array
+                items: {type: number}
+                minItems: 2
+                maxItems: 2
+        instructions:
+          type: array
+          items: {$ref: '#/components/schemas/Instruction'}
+        externalLinks: {$ref: '#/components/schemas/ExternalLinks'}
+        attribution:
+          type: object
+          description: Map credits to show with the route (OpenStreetMap, ODbL)
+          properties:
+            copyrights:
+              type: array
+              items: {type: string}
+              example: [GraphHopper, OpenStreetMap contributors]
+            url: {type: string, example: https://www.openstreetmap.org/copyright}
+        mapDataTimestamp:
+          type: [string, 'null']
+          description: Date of the road data used
+        calculatedAt: {type: string, format: date-time}
+
+    Problem:
+      type: object
+      description: RFC 9457-style problem details
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: >
+            STATION_NOT_FOUND, ORIGIN_NOT_ROUTABLE,
+            DESTINATION_NOT_ROUTABLE, ROUTE_NOT_FOUND,
+            ROUTING_UNAVAILABLE, ROUTING_TIMEOUT, UNAUTHENTICATED
+
+    RoutingProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            externalLinks: {$ref: '#/components/schemas/ExternalLinks'}

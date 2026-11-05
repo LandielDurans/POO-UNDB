@@ -6,8 +6,9 @@ info:
   description: >
     Station registry with PostGIS location. Visitors search
     and view active stations; logged users also search by
-    proximity; ADMINs manage the registry. Prices, managers,
-    photos and routing are not part of this version.
+    proximity; ADMINs manage the registry. Prices, managers
+    and photos are not part of this version. Street routing to a
+    station is in navigation-v1.yaml.
 
 tags:
   - name: Stations

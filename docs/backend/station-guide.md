@@ -36,7 +36,7 @@ Toda rota em `/api/v1/admin/**` exige o papel `ADMIN` (o SUPER_ADMIN também o t
 ## 3. Buscas
 
 - **Texto:** `q` procura em nome, endereço e cidade, sem diferenciar maiúsculas nem acentos (`sao jose` encontra "Posto São José"); `%` e `_` são tratados como texto. Sem `q`, lista todos em ordem alfabética. Paginado: `page` a partir de 0, `size` de 1 a 50 (padrão 20). Resposta: `{items, page, size, total}`.
-- **Proximidade** (2.12–2.14): só para usuário logado. Devolve postos ativos até `radiusKm` (padrão 5, máximo 50), do mais próximo ao mais distante, até `limit` resultados (padrão 20, máximo 50). `distanceMeters` é a distância em linha reta (geodésica), arredondada em metros; o trajeto pelas ruas vem na Etapa 34 (GraphHopper). **A posição do usuário não é gravada nem registrada em log.**
+- **Proximidade** (2.12–2.14): só para usuário logado. Devolve postos ativos até `radiusKm` (padrão 5, máximo 50), do mais próximo ao mais distante, até `limit` resultados (padrão 20, máximo 50). `distanceMeters` é a distância em linha reta (geodésica), arredondada em metros; o trajeto pelas ruas, com instruções, está em `POST /api/v1/navigation/routes` (ver `docs/backend/navigation-guide.md`). **A posição do usuário não é gravada nem registrada em log.**
 
 ## 4. Exemplo: cadastro
 
@@ -91,4 +91,4 @@ Checklist de QA:
 
 ## 7. Fora desta etapa
 
-Preços e disponibilidade de combustíveis, vínculo de gerente, solicitação de cadastro pelo gerente com aprovação, fotos, avaliação média e rotas por ruas ficam para as próximas etapas.
+Preços e disponibilidade de combustíveis, vínculo de gerente, solicitação de cadastro pelo gerente com aprovação, fotos, e avaliação média ficam para as próximas etapas. Rotas por ruas: `docs/backend/navigation-guide.md`.
