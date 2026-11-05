@@ -126,8 +126,22 @@ Perguntas que podem cair:
 - **Bug que apareceu:** em dev o React roda efeitos 2x, então duas chamadas davam 401 juntas e mandavam o mesmo refresh token duas vezes. Como ele é de uso único, a segunda falhava e deslogava. Solução: as chamadas compartilham uma única promessa de refresh (variável `refreshing`).
 - **CORS:** o backend libera `localhost:3000`, mas o front usa o proxy do Next, então o navegador nem precisa dele em dev.
 
-## 7. Pendências
+## 7. Busca de postos
+
+- `/postos` chama `GET /api/v1/stations?q=&page=&size=` (rota pública, não precisa de login).
+- O backend busca sem ligar pra acento: "sao jose" encontra "Posto São José".
+- **Debounce (350 ms):** a busca só sai quando a pessoa para de digitar, senão seria uma requisição por letra.
+- **AbortController:** se o texto muda no meio de uma busca, a anterior é cancelada. Sem isso, uma resposta atrasada podia aparecer por cima da mais nova.
+- **Texto na URL (`?q=`):** dá pra recarregar a página ou mandar o link da busca pra alguém.
+- **Paginação:** 20 por vez, com botão "Carregar mais" até chegar no `total`.
+- Estados da tela: carregando (blocos cinza), erro, nenhum resultado e lista.
+- Situação do posto (`operatingStatus`): `OPEN` = Aberto agora, `CLOSED` = Fechado agora (pelo horário), `TEMPORARILY_CLOSED` = Fechado por ora (com o motivo no detalhe). O backend calcula isso na hora, no fuso de São Luís.
+- `/postos/{id}` mostra endereço, horário e CNPJ, e tem botões que abrem a rota no Waze ou no Google Maps pela latitude/longitude do posto. A rota dentro do próprio app vem quando o módulo de navegação (GraphHopper) entrar na main.
+
+## 8. Pendências
 
 - Reenviar verificação: endpoint planejado, ainda não implementado no backend.
-- Contexto `station` (postos e cálculo de economia): próximo passo do front.
+- Postos perto de mim (`/stations/nearby`, precisa de login e da localização do celular).
+- Rota no mapa dentro do app (branch `feat/navigation-graphhopper`).
+- Preço dos combustíveis e cálculo de economia: o backend ainda não tem.
 - CI do front (lint + build) no GitHub Actions.
