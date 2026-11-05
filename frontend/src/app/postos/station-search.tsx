@@ -144,7 +144,7 @@ function StationCard({ station }: { station: Station }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-lg font-bold text-ink">{station.name}</p>
+          <p className="text-lg font-bold leading-snug text-ink">{station.name}</p>
           {station.brand ? <p className="text-sm font-medium text-brand-strong">{station.brand}</p> : null}
         </div>
         <StationStatus status={station.operatingStatus} />
