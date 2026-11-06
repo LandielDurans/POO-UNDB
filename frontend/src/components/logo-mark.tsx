@@ -1,60 +1,51 @@
 import { useId } from "react";
 
-// Símbolo da marca: uma gota de combustível simpática, com volume e brilho.
-// Desenhado em SVG (vetor): fica nítido em qualquer tamanho.
-// useId gera ids únicos para os gradientes, já que a logo aparece mais de uma vez na página.
+// Símbolo da marca: pin de mapa com um "F" e o bico da bomba de combustível,
+// em cima de um anel amarelo (o ponto no mapa). Feito em SVG pra ficar nítido em qualquer tamanho.
 export function LogoMark({ className = "" }: { className?: string }) {
   const id = useId();
-  const corpo = `${id}-corpo`;
-  const luz = `${id}-luz`;
+  const verde = `${id}-verde`;
 
   return (
-    <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
+    <svg viewBox="0 0 64 72" aria-hidden="true" className={className}>
       <defs>
-        {/* Verde mais claro em cima e mais escuro embaixo: dá a sensação de volume */}
-        <linearGradient id={corpo} x1="0.2" y1="0" x2="0.8" y2="1">
-          <stop offset="0" stopColor="oklch(0.66 0.13 160)" />
-          <stop offset="1" stopColor="oklch(0.42 0.09 165)" />
-        </linearGradient>
-        {/* Luz suave no centro da gota */}
-        <radialGradient id={luz} cx="0.4" cy="0.55" r="0.5">
-          <stop offset="0" stopColor="white" stopOpacity="0.22" />
-          <stop offset="1" stopColor="white" stopOpacity="0" />
+        <radialGradient id={verde} cx="0.4" cy="0.35" r="0.7">
+          <stop offset="0" stopColor="oklch(0.56 0.13 155)" />
+          <stop offset="1" stopColor="oklch(0.4 0.1 160)" />
         </radialGradient>
       </defs>
 
-      {/* Corpo da gota */}
+      {/* anel amarelo no chão */}
+      <ellipse cx="32" cy="64" rx="17" ry="5" fill="none" strokeWidth="3.5" className="stroke-lane" />
+
+      {/* pin */}
       <path
-        fill={`url(#${corpo})`}
-        d="M24 3.5c-.9 0-1.7.5-2.2 1.2C17.6 11 9 22.6 9 30.5a15 15 0 0 0 30 0C39 22.6 30.4 11 26.2 4.7c-.5-.7-1.3-1.2-2.2-1.2Z"
-      />
-      <path
-        fill={`url(#${luz})`}
-        d="M24 3.5c-.9 0-1.7.5-2.2 1.2C17.6 11 9 22.6 9 30.5a15 15 0 0 0 30 0C39 22.6 30.4 11 26.2 4.7c-.5-.7-1.3-1.2-2.2-1.2Z"
-      />
-      {/* Reflexo amarelo */}
-      <path
-        d="M17 24.5c1-3.3 2.8-6.6 4.9-9.7"
-        fill="none"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        className="stroke-lane"
-      />
-      {/* Olhinhos fechados e felizes */}
-      <path
-        d="M17.2 31c.8-1.6 3.4-1.6 4.2 0M26.6 31c.8-1.6 3.4-1.6 4.2 0"
-        fill="none"
+        d="M32 2C17.6 2 7 12.6 7 26.4c0 15.4 17.2 30.6 23.3 37.2a2.3 2.3 0 0 0 3.4 0C39.8 57 57 41.8 57 26.4 57 12.6 46.4 2 32 2Z"
+        fill="oklch(0.99 0.01 95)"
+        stroke="oklch(0.22 0.03 165)"
         strokeWidth="2.2"
-        strokeLinecap="round"
-        className="stroke-on-brand"
       />
-      {/* Sorriso */}
+      <circle cx="32" cy="26" r="18" fill={`url(#${verde})`} stroke="oklch(0.22 0.03 165)" strokeWidth="1.6" />
+
+      {/* curva amarela embaixo do F */}
+      <path d="M21 36c6 4.5 14 4 20-2" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-lane" />
+
+      {/* F inclinado */}
       <path
-        d="M19.6 35.4c2.5 2.4 6.3 2.4 8.8 0"
-        fill="none"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        className="stroke-on-brand"
+        d="M24.5 13.5h15.2l-1.4 5.2h-9.6l-.9 3.4h8.4l-1.4 5.1h-8.4l-2.2 8.3h-5.6l5.9-22Z"
+        fill="oklch(0.99 0.01 95)"
+        stroke="oklch(0.22 0.03 165)"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+
+      {/* bico da bomba */}
+      <path
+        d="M39 23.5l3.2-2.3 4.6 6.3-2 1.5 1.6 5.6-3.4 1-1.8-5.9-1.4 1-3.2-4.4Z"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+        stroke="oklch(0.22 0.03 165)"
+        className="fill-lane"
       />
     </svg>
   );

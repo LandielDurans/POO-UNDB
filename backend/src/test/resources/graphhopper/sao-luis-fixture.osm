@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="fuelfinder-test">
+  <!--
+    Mapa sintetico para testes do FuelFinder.
+
+    Ruas e coordenadas INVENTADAS perto de Sao Luis/MA: nao e um
+    extrato do OpenStreetMap, entao nao ha obrigacoes da ODbL.
+
+    Grade 3x3 (cerca de 333 m entre nos):
+
+       7 ... Rua Fixture Norte ... 8 ................... 9
+       |                           |                     |
+     Oeste                        Meio            Avenida Fixture Leste
+       |                           |                     |
+       4 ... Rua Fixture Centro .. 5 ................... 6
+       |                           |                     |
+       1 ... Avenida Fixture Sul . 2 ................... 3
+
+    As avenidas sao "secondary" (mais rapidas); as ruas, "residential".
+  -->
+  <node id="1" lat="-2.5300" lon="-44.3000"/>
+  <node id="2" lat="-2.5300" lon="-44.2970"/>
+  <node id="3" lat="-2.5300" lon="-44.2940"/>
+  <node id="4" lat="-2.5270" lon="-44.3000"/>
+  <node id="5" lat="-2.5270" lon="-44.2970"/>
+  <node id="6" lat="-2.5270" lon="-44.2940"/>
+  <node id="7" lat="-2.5240" lon="-44.3000"/>
+  <node id="8" lat="-2.5240" lon="-44.2970"/>
+  <node id="9" lat="-2.5240" lon="-44.2940"/>
+
+  <way id="101">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="name" v="Avenida Fixture Sul"/>
+  </way>
+  <way id="102">
+    <nd ref="4"/><nd ref="5"/><nd ref="6"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Rua Fixture Centro"/>
+  </way>
+  <way id="103">
+    <nd ref="7"/><nd ref="8"/><nd ref="9"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Rua Fixture Norte"/>
+  </way>
+  <way id="104">
+    <nd ref="1"/><nd ref="4"/><nd ref="7"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Rua Fixture Oeste"/>
+  </way>
+  <way id="105">
+    <nd ref="2"/><nd ref="5"/><nd ref="8"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Rua Fixture Meio"/>
+  </way>
+  <way id="106">
+    <nd ref="3"/><nd ref="6"/><nd ref="9"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="name" v="Avenida Fixture Leste"/>
+  </way>
+</osm>

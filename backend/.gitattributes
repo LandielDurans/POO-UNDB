@@ -1,2 +1,5 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# Scripts montados em containers Linux
+*.sh text eol=lf

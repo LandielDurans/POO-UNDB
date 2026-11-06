@@ -1,0 +1,710 @@
+openapi: 3.1.0
+
+info:
+  title: FuelFinder Station API
+  version: 0.1.0
+  description: >
+    Station registry with PostGIS location. Visitors search
+    and view active stations; logged users also search by
+    proximity; ADMINs manage the registry and link station
+    managers, who run their own station. Prices are in
+    fuel-v1.yaml and street routing in navigation-v1.yaml.
+    Photos are not part of this version.
+
+tags:
+  - name: Stations
+    description: Station search for visitors and users
+  - name: Stations (admin)
+    description: Registry management, ADMIN role required
+  - name: Station (manager)
+    description: The authenticated manager's own station, STATION_MANAGER role required
+
+paths:
+  /api/v1/stations:
+    get:
+      tags: [Stations]
+      summary: Search active stations by name, address or city
+      operationId: searchStations
+      description: >
+        Public. Case- and accent-insensitive. Without q,
+        lists all active stations alphabetically.
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of stations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/stations/nearby:
+    get:
+      tags: [Stations]
+      summary: Active stations near a position, nearest first
+      operationId: findNearbyStations
+      description: >
+        Requires login. The position is used only for this
+        request and is never stored.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: latitude
+          in: query
+          required: true
+          schema: {type: number, minimum: -90, maximum: 90}
+        - name: longitude
+          in: query
+          required: true
+          schema: {type: number, minimum: -180, maximum: 180}
+        - name: radiusKm
+          in: query
+          schema: {type: number, default: 5, exclusiveMinimum: 0, maximum: 50}
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, minimum: 1, maximum: 50}
+      responses:
+        '200':
+          description: Stations within the radius, with distanceMeters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Station'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/stations/{id}:
+    get:
+      tags: [Stations]
+      summary: Get an active station
+      operationId: getStation
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: Station found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/stations:
+    post:
+      tags: [Stations (admin)]
+      summary: Register a station
+      operationId: registerStation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StationRequest'
+      responses:
+        '201':
+          description: Station registered
+          headers:
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Stations (admin)]
+      summary: Search stations, including inactive ones by default
+      operationId: adminSearchStations
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: includeInactive
+          in: query
+          schema: {type: boolean, default: true}
+      responses:
+        '200':
+          description: Page of stations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/stations/{id}:
+    get:
+      tags: [Stations (admin)]
+      summary: Get a station, active or not
+      operationId: adminGetStation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: Station found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Stations (admin)]
+      summary: Replace a station's structural data
+      operationId: updateStation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StationRequest'
+      responses:
+        '200':
+          description: Station updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/stations/{id}/temporary-closure:
+    post:
+      tags: [Stations (admin)]
+      summary: Mark a station as temporarily closed
+      operationId: closeStationTemporarily
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200':
+          description: Station closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Stations (admin)]
+      summary: End a temporary closure
+      operationId: reopenStation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: Station reopened
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/stations/{id}/inactivation:
+    post:
+      tags: [Stations (admin)]
+      summary: Inactivate a station (logical; history is kept)
+      operationId: inactivateStation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  $ref: '#/components/schemas/InactivationReason'
+                note:
+                  type: string
+                  maxLength: 300
+                  description: Required when reason is OTHER
+      responses:
+        '200':
+          description: Station inactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/stations/{id}/manager:
+    get:
+      tags: [Stations (admin)]
+      summary: Current manager of a station
+      operationId: getStationManager
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: Current manager (not public information)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StationManager'}
+        '404':
+          description: Unknown station (STATION_NOT_FOUND) or no manager (STATION_MANAGER_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+    put:
+      tags: [Stations (admin)]
+      summary: Link a manager, replacing the current one
+      operationId: assignStationManager
+      description: >
+        Links the account of the e-mail as the station manager.
+        If the station already has one, reason is required; the
+        previous manager loses the STATION_MANAGER role and all
+        sessions in the same transaction. The new manager gets
+        the role on the next token refresh or login.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: {type: string, format: email, maxLength: 254}
+                reason:
+                  $ref: '#/components/schemas/ManagerEndReason'
+                note:
+                  type: string
+                  maxLength: 300
+                  description: Required when reason is OTHER
+      responses:
+        '200':
+          description: Manager linked
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StationManager'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Unknown station (STATION_NOT_FOUND) or e-mail without account (USER_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: >
+            Account not active or administrative
+            (INVALID_MANAGER_ACCOUNT), account already manages a
+            station (USER_ALREADY_MANAGES_STATION) or inactive
+            station (INVALID_STATION_STATE)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+
+  /api/v1/admin/stations/{id}/manager/removal:
+    post:
+      tags: [Stations (admin)]
+      summary: End the manager's link; the account loses the role and all sessions
+      operationId: removeStationManager
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [DISMISSED, FIRED, ROLE_CHANGE, OTHER]
+                note:
+                  type: string
+                  maxLength: 300
+                  description: Required when reason is OTHER
+      responses:
+        '204':
+          description: Manager removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Unknown station or no manager (STATION_MANAGER_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+
+  /api/v1/manager/station:
+    get:
+      tags: [Station (manager)]
+      summary: The station I manage
+      operationId: getManagedStation
+      description: >
+        The station comes from the caller's active link, never
+        from the URL: a manager cannot reach another station.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My station
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Station'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+
+  /api/v1/manager/station/temporary-closure:
+    post:
+      tags: [Station (manager)]
+      summary: Mark my station as temporarily closed
+      operationId: closeManagedStation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200':
+          description: Station closed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Station'}
+        '403':
+          $ref: '#/components/responses/NotAManager'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Station (manager)]
+      summary: End my station's temporary closure
+      operationId: reopenManagedStation
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Station reopened
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Station'}
+        '403':
+          $ref: '#/components/responses/NotAManager'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/manager/station/audit:
+    get:
+      tags: [Station (manager)]
+      summary: Audit trail of my station, newest first
+      operationId: getManagedStationAudit
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: {type: integer, default: 20, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Station audit events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/AuditEvent'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    StationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Query:
+      name: q
+      in: query
+      schema: {type: string, maxLength: 100}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, default: 0, minimum: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, default: 20, minimum: 1, maximum: 50}
+
+  schemas:
+    InactivationReason:
+      type: string
+      enum:
+        - PERMANENTLY_CLOSED
+        - DUPLICATE_REGISTRATION
+        - INVALID_INFORMATION
+        - INTERDICTED
+        - OTHER
+
+    ManagerEndReason:
+      type: string
+      description: >
+        Why a manager's link ends. STATION_INACTIVATED is set
+        automatically when the station is inactivated.
+      enum:
+        - DISMISSED
+        - FIRED
+        - ROLE_CHANGE
+        - REPLACED
+        - STATION_INACTIVATED
+        - OTHER
+
+    StationManager:
+      type: object
+      required: [userId, name, email, since]
+      properties:
+        userId: {type: string, format: uuid}
+        name: {type: string}
+        email: {type: string, format: email}
+        since: {type: string, format: date-time}
+
+    AuditEvent:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+            - CREATED
+            - UPDATED
+            - TEMPORARILY_CLOSED
+            - REOPENED
+            - INACTIVATED
+            - MANAGER_ASSIGNED
+            - MANAGER_REPLACED
+            - MANAGER_REMOVED
+        actorId: {type: string, format: uuid}
+        details: {type: [string, 'null']}
+        occurredAt: {type: string, format: date-time}
+
+    OpeningHours:
+      type: object
+      description: >
+        Single daily schedule. alwaysOpen true for 24-hour
+        stations (no times); otherwise opensAt and closesAt
+        (HH:mm), which may cross midnight.
+      required: [alwaysOpen]
+      properties:
+        alwaysOpen: {type: boolean}
+        opensAt: {type: [string, 'null'], example: '06:00'}
+        closesAt: {type: [string, 'null'], example: '22:00'}
+
+    StationRequest:
+      type: object
+      additionalProperties: false
+      required: [name, cnpj, street, city, state, latitude, longitude, openingHours]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 120}
+        cnpj:
+          type: string
+          maxLength: 18
+          description: >
+            Numeric or alphanumeric CNPJ (12 alphanumeric
+            characters + 2 check digits), with or without
+            punctuation. Unique among active stations.
+          example: 11.222.333/0001-81
+        brand: {type: [string, 'null'], maxLength: 60}
+        street: {type: string, maxLength: 255}
+        city: {type: string, maxLength: 100}
+        state: {type: string, minLength: 2, maxLength: 2, example: MA}
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+        openingHours:
+          $ref: '#/components/schemas/OpeningHours'
+
+    Station:
+      type: object
+      required: [id, name, cnpj, address, location, openingHours, operatingStatus, status]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        cnpj: {type: string, example: 11.222.333/0001-81}
+        brand: {type: [string, 'null']}
+        address:
+          type: object
+          properties:
+            street: {type: string}
+            city: {type: string}
+            state: {type: string}
+        location:
+          type: object
+          properties:
+            latitude: {type: number}
+            longitude: {type: number}
+        openingHours:
+          $ref: '#/components/schemas/OpeningHours'
+        operatingStatus:
+          type: string
+          enum: [OPEN, CLOSED, TEMPORARILY_CLOSED]
+          description: Computed at request time in the station's time zone
+        temporaryClosure:
+          type: [object, 'null']
+          properties:
+            since: {type: string, format: date-time}
+            reason: {type: string}
+        distanceMeters:
+          type: [integer, 'null']
+          description: Only in nearby search; straight-line distance
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        inactivation:
+          type: [object, 'null']
+          description: Only for inactive stations (admin routes)
+          properties:
+            at: {type: string, format: date-time}
+            reason:
+              $ref: '#/components/schemas/InactivationReason'
+            note: {type: [string, 'null']}
+
+    StationPage:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Station'
+        page: {type: integer}
+        size: {type: integer}
+        total: {type: integer}
+
+    Problem:
+      type: object
+      description: RFC 9457-style problem details
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: >
+            STATION_NOT_FOUND, CNPJ_ALREADY_REGISTERED,
+            INVALID_STATION_STATE, STATION_MODIFIED,
+            USER_NOT_FOUND, INVALID_MANAGER_ACCOUNT,
+            USER_ALREADY_MANAGES_STATION,
+            STATION_MANAGER_NOT_FOUND, NOT_A_STATION_MANAGER,
+            UNAUTHENTICATED, ACCESS_DENIED
+
+  responses:
+    BadRequest:
+      description: Invalid data, CNPJ, position or paging
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Missing or invalid access token (UNAUTHENTICATED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: Authenticated but not an ADMIN (ACCESS_DENIED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAManager:
+      description: Not a station manager (ACCESS_DENIED), or the role without an active link (NOT_A_STATION_MANAGER)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Unknown station, or inactive on public routes (STATION_NOT_FOUND)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: >
+        CNPJ already used by an active station
+        (CNPJ_ALREADY_REGISTERED), invalid state transition
+        (INVALID_STATION_STATE) or concurrent change
+        (STATION_MODIFIED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

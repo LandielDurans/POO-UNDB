@@ -555,6 +555,11 @@ A workflow `.github/workflows/ci.yml` executa `./mvnw -B -ntp clean verify` para
 4. **Etapa 34:** navegação com GraphHopper em Docker.
 5. **Etapas 35–37:** gerente vinculado e preços; ranking; avaliações e favoritos.
 6. Depois do MVP: recuperação de senha, login com Google/Apple, reenvio de verificação e limites de tentativas.
+3. **Etapa 33:** módulo de postos — ver `docs/backend/station-guide.md`. A configuração de segurança passou a exigir `ADMIN` em todo `/api/v1/admin/**` e aceita rotas públicas declaradas por cada módulo (`RouteAuthorization`).
+4. **Etapa 34:** navegação com GraphHopper em Docker — ver `docs/backend/navigation-guide.md`.
+5. **Etapa 35:** gerente vinculado pelo ADMIN, preços e disponibilidade — ver a seção de gerentes em `docs/backend/station-guide.md` e `docs/backend/fuel-guide.md`. O papel `STATION_MANAGER` é concedido e retirado pelo módulo de postos (porta `StationManagerAccountsUseCase`); na saída do gerente, todas as sessões dele são revogadas.
+6. **Etapas 36–37:** ranking; avaliações e favoritos.
+7. Depois do MVP: recuperação de senha, login com Google/Apple, reenvio de verificação e limites de tentativas.
 1. **Concluída (29A):** emissão segura de tokens, integrada pelo PR #9.
 2. **Etapa atual (30):** adapter da outbox com claim por lease, concorrência (`FOR UPDATE SKIP LOCKED`), retry, recuperação de leases expirados e estados `PENDING`, `PROCESSING`, `COMPLETED`, `EXHAUSTED`.
 3. **Etapa 31:** acionamento do processamento e integração com um transporte de e-mail, com configuração por ambiente e proteção contra vazamento de tokens; evitar envio dentro da mesma transação do banco.

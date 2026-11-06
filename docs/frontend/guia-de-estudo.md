@@ -31,6 +31,7 @@ Fluxo do cadastro:
 | Cores como tokens (`brand`, `ink`) | Trocar tema sem mexer nos componentes | Cores fixas em cada classe |
 
 ## 2.1 Design (detalhes em `.impeccable.md`)
+## 2.1 Design
 
 | Decisão | Por quê |
 | --- | --- |
@@ -85,7 +86,7 @@ Posto Rodovia: (40 + 28 ÷ 12) × 5,59 = R$ 236,64.
 
 - O backend usa **Arquitetura Hexagonal**: domínio puro no centro, adaptadores em volta.
   O front é mais um **adaptador externo**: só conhece o contrato HTTP, não as classes Java.
-- A regra de senha (15 a 128 caracteres) vem de `PasswordPolicy.java`.
+- A regra de senha (8 a 128 caracteres) vem de `PasswordPolicy.java`.
   O front repete a regra em `src/lib/validation.ts` para dar resposta rápida,
   mas o backend continua sendo a autoridade.
 - `Array.from(senha).length` conta caracteres como o `codePointCount` do Java
@@ -104,3 +105,59 @@ Posto Rodovia: (40 + 28 ÷ 12) × 5,59 = R$ 236,64.
 - Reenviar verificação: endpoint planejado, ainda não implementado no backend.
 - Contexto `station` (postos e cálculo de economia): próximo passo do front.
 - CI do front (lint + build) no GitHub Actions.
+## 6. Login e sessão
+
+Fluxo:
+
+1. `/login` manda e-mail e senha para `POST /api/v1/auth/login`.
+2. O backend devolve dois tokens:
+   - **accessToken** (JWT, vale 15 min): vai no header `Authorization: Bearer ...` nas rotas protegidas.
+   - **refreshToken** (vale 7 dias, uso único): serve só para pedir um access token novo.
+3. Os tokens ficam no `localStorage` (`src/lib/session.ts`), então a pessoa continua logada ao recarregar.
+4. `/conta` chama `GET /api/v1/users/me` e mostra nome, e-mail e tipo de conta.
+5. Se o access token venceu (401), `authRequest` em `src/lib/api.ts` chama `/auth/refresh`, salva os tokens novos e repete a chamada.
+6. **Sair** chama `/auth/logout`. **Sair de todos os aparelhos** chama `/auth/logout-all`.
+
+Erros do login (campo `code`):
+
+| code | Mensagem na tela |
+| --- | --- |
+| `INVALID_CREDENTIALS` | E-mail ou senha incorretos |
+| `EMAIL_NOT_VERIFIED` | Ainda não confirmou o e-mail |
+| `ACCOUNT_BLOCKED` | Conta bloqueada |
+
+Perguntas que podem cair:
+
+- **Por que dois tokens?** O access token vence rápido (15 min): se vazar, o estrago é curto. O refresh dura mais, mas só serve para renovar e só uma vez.
+- **Por que localStorage?** Simples para a primeira entrega. O mais seguro seria cookie `httpOnly`, que o JavaScript não consegue ler (protege contra XSS).
+- **Bug que apareceu:** em dev o React roda efeitos 2x, então duas chamadas davam 401 juntas e mandavam o mesmo refresh token duas vezes. Como ele é de uso único, a segunda falhava e deslogava. Solução: as chamadas compartilham uma única promessa de refresh (variável `refreshing`).
+- **CORS:** o backend libera `localhost:3000`, mas o front usa o proxy do Next, então o navegador nem precisa dele em dev.
+
+## 7. Busca de postos
+
+- `/postos` chama `GET /api/v1/stations?q=&page=&size=` (rota pública, não precisa de login).
+- O backend busca sem ligar pra acento: "sao jose" encontra "Posto São José".
+- **Debounce (350 ms):** a busca só sai quando a pessoa para de digitar, senão seria uma requisição por letra.
+- **AbortController:** se o texto muda no meio de uma busca, a anterior é cancelada. Sem isso, uma resposta atrasada podia aparecer por cima da mais nova.
+- **Texto na URL (`?q=`):** dá pra recarregar a página ou mandar o link da busca pra alguém.
+- **Paginação:** 20 por vez, com botão "Carregar mais" até chegar no `total`.
+- Estados da tela: carregando (blocos cinza), erro, nenhum resultado e lista.
+- Situação do posto (`operatingStatus`): `OPEN` = Aberto agora, `CLOSED` = Fechado agora (pelo horário), `TEMPORARILY_CLOSED` = Fechado por ora (com o motivo no detalhe). O backend calcula isso na hora, no fuso de São Luís.
+- `/postos/{id}` mostra endereço, horário e CNPJ, e tem botões que abrem a rota no Waze ou no Google Maps pela latitude/longitude do posto. A rota dentro do próprio app vem quando o módulo de navegação (GraphHopper) entrar na main.
+
+## 8. Pendências
+
+- Reenviar verificação: endpoint planejado, ainda não implementado no backend.
+- Postos perto de mim (`/stations/nearby`, precisa de login e da localização do celular).
+- Rota no mapa dentro do app (branch `feat/navigation-graphhopper`).
+- Preço dos combustíveis e cálculo de economia: o backend ainda não tem.
+- CI do front (lint + build) no GitHub Actions.
+
+## 9. Busca melhorada
+
+- **Atualiza sozinho** (`src/lib/use-auto-refresh.ts`): busca de novo a cada 2 min e quando a pessoa volta pra aba. Assim um posto que fecha às 22h não fica "Aberto agora" numa tela esquecida aberta. Quem decide aberto/fechado continua sendo o backend.
+- **Postos parecidos** (`src/lib/search-words.ts`): se a frase inteira não acha nada, tira palavras que não ajudam ("posto", "de", "da"...) e busca cada palavra separada. Quem bate com mais palavras aparece primeiro.
+- **Busca por voz** (`src/lib/use-voice-search.ts`): usa a Web Speech API do próprio navegador, em pt-BR, sem biblioteca nem chave. No Firefox não existe, então o botão do microfone nem aparece. O painel animado é o componente `components/ui/ai-voice-input.tsx` (baseado no AIVoiceInput do shadcn), ligado ao microfone de verdade.
+- **Ilustração do posto** (`components/station-cover.tsx`): desenho em SVG no lugar da foto, com a cor mudando pela bandeira. Quando o backend tiver foto, troca.
+- **Tipo de posto** (Posto, Eletroposto, Híbrido): o seletor já existe, mas eletroposto e híbrido mostram "em breve" porque o backend ainda não tem esse campo.
+- `cn()` em `src/lib/utils.ts`: junta classes do Tailwind sem conflito (padrão do shadcn).
