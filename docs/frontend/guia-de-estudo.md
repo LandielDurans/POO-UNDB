@@ -30,6 +30,7 @@ Fluxo do cadastro:
 | Validação no front | Resposta instantânea ao usuário | Só validar no backend |
 | Cores como tokens (`brand`, `ink`) | Trocar tema sem mexer nos componentes | Cores fixas em cada classe |
 
+## 2.1 Design (detalhes em `.impeccable.md`)
 ## 2.1 Design
 
 | Decisão | Por quê |
@@ -98,6 +99,12 @@ Posto Rodovia: (40 + 28 ÷ 12) × 5,59 = R$ 236,64.
 - Mensagens de sucesso/erro usam `role="alert"` para o leitor de tela anunciar.
 - Botão mostra "Enviando..." e fica desabilitado durante o envio (evita clique duplo).
 
+## 6. Pendências
+
+- Login e sessão: dependem do backend.
+- Reenviar verificação: endpoint planejado, ainda não implementado no backend.
+- Contexto `station` (postos e cálculo de economia): próximo passo do front.
+- CI do front (lint + build) no GitHub Actions.
 ## 6. Login e sessão
 
 Fluxo:

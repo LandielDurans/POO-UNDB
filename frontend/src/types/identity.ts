@@ -16,6 +16,7 @@ export interface VerifyEmailRequest {
   token: string;
 }
 
+// Formato de erro RFC 9457 (Problem Details) devolvido pelo backend.
 export interface LoginRequest {
   email: string;
   password: string;
