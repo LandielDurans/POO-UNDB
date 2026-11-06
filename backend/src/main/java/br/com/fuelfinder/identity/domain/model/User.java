@@ -239,6 +239,57 @@ public final class User {
         this.updatedAt = changedAt;
     }
 
+    /**
+     * Gerente de posto (2.7): so conta ativa e sem papel
+     * administrativo, para separar as funcoes.
+     */
+    public void grantStationManagerRole(Instant changedAt) {
+        requireStatus(UserStatus.ACTIVE);
+        validateChangeTime(changedAt);
+
+        if (!canBecomeStationManager()) {
+            throw new IllegalStateException(
+                    "Conta administrativa nao pode ser gerente de posto."
+            );
+        }
+
+        if (roles.contains(UserRole.STATION_MANAGER)) {
+            throw new IllegalStateException(
+                    "Usuario ja possui a role STATION_MANAGER."
+            );
+        }
+
+        Set<UserRole> updatedRoles = new HashSet<>(roles);
+        updatedRoles.add(UserRole.STATION_MANAGER);
+
+        this.roles = Set.copyOf(updatedRoles);
+        this.updatedAt = changedAt;
+    }
+
+    /**
+     * Sem efeito se o usuario ja nao tiver o papel: a
+     * saida do gerente nao pode falhar por isso.
+     */
+    public void revokeStationManagerRole(Instant changedAt) {
+        validateChangeTime(changedAt);
+
+        if (!roles.contains(UserRole.STATION_MANAGER)) {
+            return;
+        }
+
+        Set<UserRole> updatedRoles = new HashSet<>(roles);
+        updatedRoles.remove(UserRole.STATION_MANAGER);
+
+        this.roles = Set.copyOf(updatedRoles);
+        this.updatedAt = changedAt;
+    }
+
+    public boolean canBecomeStationManager() {
+        return status == UserStatus.ACTIVE
+                && !roles.contains(UserRole.ADMIN)
+                && !roles.contains(UserRole.SUPER_ADMIN);
+    }
+
     private static void requireActiveSuperAdmin(User actor) {
         Objects.requireNonNull(actor, "Ator nao pode ser nulo.");
 

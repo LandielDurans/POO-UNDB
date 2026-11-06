@@ -12,6 +12,7 @@ import br.com.fuelfinder.identity.application.port.in.ProcessVerificationEmailOu
 import br.com.fuelfinder.identity.application.port.in.ProvisionSuperAdminUseCase;
 import br.com.fuelfinder.identity.application.port.in.RefreshSessionUseCase;
 import br.com.fuelfinder.identity.application.port.in.RegisterLocalUserUseCase;
+import br.com.fuelfinder.identity.application.port.in.StationManagerAccountsUseCase;
 import br.com.fuelfinder.identity.application.port.out.*;
 import br.com.fuelfinder.identity.application.service.DispatchVerificationEmailService;
 import br.com.fuelfinder.identity.application.service.GetUserProfileService;
@@ -24,6 +25,7 @@ import br.com.fuelfinder.identity.application.service.ProvisionSuperAdminService
 import br.com.fuelfinder.identity.application.service.RefreshSessionService;
 import br.com.fuelfinder.identity.application.service.SessionTokenFactory;
 import br.com.fuelfinder.identity.application.service.RegisterLocalUserService;
+import br.com.fuelfinder.identity.application.service.StationManagerAccountsService;
 import br.com.fuelfinder.identity.application.port.in.VerifyEmailUseCase;
 import br.com.fuelfinder.identity.application.service.VerifyEmailService;
 import br.com.fuelfinder.identity.adapter.security.Sha256VerificationTokenDigester;
@@ -203,6 +205,19 @@ public class IdentityApplicationConfiguration {
             Clock clock
     ) {
         return new LogoutService(sessionRepository, tokenFactory, clock);
+    }
+
+    @Bean
+    public StationManagerAccountsUseCase stationManagerAccountsUseCase(
+            UserRepository userRepository,
+            SessionRepository sessionRepository,
+            Clock clock
+    ) {
+        return new StationManagerAccountsService(
+                userRepository,
+                sessionRepository,
+                clock
+        );
     }
 
     @Bean

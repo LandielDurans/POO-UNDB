@@ -19,10 +19,20 @@ import java.util.UUID;
 public final class StationAdministrationService implements ManageStationsUseCase {
 
     private final StationRepository repository;
+    private final ManagerOffboarding offboarding;
     private final Clock clock;
 
     public StationAdministrationService(StationRepository repository, Clock clock) {
+        this(repository, ManagerOffboarding.NONE, clock);
+    }
+
+    public StationAdministrationService(
+            StationRepository repository,
+            ManagerOffboarding offboarding,
+            Clock clock
+    ) {
         this.repository = Objects.requireNonNull(repository);
+        this.offboarding = Objects.requireNonNull(offboarding);
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -146,6 +156,9 @@ public final class StationAdministrationService implements ManageStationsUseCase
                 station,
                 audit(station, Action.INACTIVATED, actorId, details, now)
         );
+
+        // Posto inativo nao tem gerente: perde o papel e as sessoes.
+        offboarding.stationInactivated(id, actorId, now);
     }
 
     private Station load(StationId id) {
