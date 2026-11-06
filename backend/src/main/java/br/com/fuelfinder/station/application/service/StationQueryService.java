@@ -108,6 +108,14 @@ public final class StationQueryService implements QueryStationsUseCase {
                 .map(station -> view(station, localNow()));
     }
 
+    @Override
+    public List<StationId> activeInCity(String city, String state) {
+        Objects.requireNonNull(city, "Cidade nao pode ser nula.");
+        Objects.requireNonNull(state, "UF nao pode ser nula.");
+
+        return repository.findActiveIdsInCity(city.trim(), state.trim().toUpperCase());
+    }
+
     private LocalTime localNow() {
         return LocalTime.ofInstant(clock.instant(), stationZone);
     }

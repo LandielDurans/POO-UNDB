@@ -23,7 +23,10 @@ public record StationAuditEntry(
         UPDATED,
         TEMPORARILY_CLOSED,
         REOPENED,
-        INACTIVATED
+        INACTIVATED,
+        MANAGER_ASSIGNED,
+        MANAGER_REPLACED,
+        MANAGER_REMOVED
     }
 
     public StationAuditEntry {

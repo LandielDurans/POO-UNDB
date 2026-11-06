@@ -1,8 +1,13 @@
 package br.com.fuelfinder.station.adapter.in.web;
 
 import br.com.fuelfinder.station.application.exception.CnpjAlreadyRegisteredException;
+import br.com.fuelfinder.station.application.exception.IneligibleManagerAccountException;
+import br.com.fuelfinder.station.application.exception.NotAStationManagerException;
 import br.com.fuelfinder.station.application.exception.StationConcurrentModificationException;
+import br.com.fuelfinder.station.application.exception.StationHasNoManagerException;
 import br.com.fuelfinder.station.application.exception.StationNotFoundException;
+import br.com.fuelfinder.station.application.exception.UnknownManagerAccountException;
+import br.com.fuelfinder.station.application.exception.UserAlreadyManagesStationException;
 import br.com.fuelfinder.station.domain.exception.InvalidStationStateException;
 
 import org.springframework.http.HttpStatus;
@@ -62,6 +67,68 @@ public class StationHttpExceptionHandler {
                 "Operacao nao permitida",
                 exception.getMessage(),
                 "INVALID_STATION_STATE"
+        );
+    }
+
+    @ExceptionHandler(UnknownManagerAccountException.class)
+    public ResponseEntity<ProblemDetail> handleUnknownAccount(
+            UnknownManagerAccountException exception
+    ) {
+        return problem(
+                HttpStatus.NOT_FOUND,
+                "Conta nao encontrada",
+                exception.getMessage(),
+                "USER_NOT_FOUND"
+        );
+    }
+
+    @ExceptionHandler(IneligibleManagerAccountException.class)
+    public ResponseEntity<ProblemDetail> handleIneligibleAccount(
+            IneligibleManagerAccountException exception
+    ) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "Conta nao pode ser gerente",
+                exception.getMessage(),
+                "INVALID_MANAGER_ACCOUNT"
+        );
+    }
+
+    @ExceptionHandler(UserAlreadyManagesStationException.class)
+    public ResponseEntity<ProblemDetail> handleAlreadyManager(
+            UserAlreadyManagesStationException exception
+    ) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "Conta ja e gerente",
+                exception.getMessage(),
+                "USER_ALREADY_MANAGES_STATION"
+        );
+    }
+
+    @ExceptionHandler(StationHasNoManagerException.class)
+    public ResponseEntity<ProblemDetail> handleNoManager(
+            StationHasNoManagerException exception
+    ) {
+        return problem(
+                HttpStatus.NOT_FOUND,
+                "Posto sem gerente",
+                exception.getMessage(),
+                "STATION_MANAGER_NOT_FOUND"
+        );
+    }
+
+    // Papel no token sem vinculo ativo (ex.: removido ha
+    // pouco e o token ainda nao renovado).
+    @ExceptionHandler(NotAStationManagerException.class)
+    public ResponseEntity<ProblemDetail> handleNotManager(
+            NotAStationManagerException exception
+    ) {
+        return problem(
+                HttpStatus.FORBIDDEN,
+                "Sem posto vinculado",
+                exception.getMessage(),
+                "NOT_A_STATION_MANAGER"
         );
     }
 

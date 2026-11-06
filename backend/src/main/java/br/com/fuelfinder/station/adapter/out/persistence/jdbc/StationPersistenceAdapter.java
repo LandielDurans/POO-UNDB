@@ -259,6 +259,46 @@ public class StationPersistenceAdapter implements StationRepository {
         );
     }
 
+    @Override
+    public List<StationId> findActiveIdsInCity(String city, String state) {
+        return jdbc.query(
+                """
+                SELECT id FROM station_stations
+                WHERE status = 'ACTIVE'
+                  AND state = ?
+                  AND unaccent(lower(city)) = unaccent(lower(?))
+                """,
+                (rs, rowNum) -> StationId.from(rs.getObject("id", UUID.class)),
+                state,
+                city
+        );
+    }
+
+    @Override
+    public List<StationAuditEntry> findAudit(StationId id, int offset, int limit) {
+        Objects.requireNonNull(id, "Id nao pode ser nulo.");
+
+        return jdbc.query(
+                """
+                SELECT station_id, action, actor_id, details, occurred_at
+                FROM station_audit_events
+                WHERE station_id = ?
+                ORDER BY occurred_at DESC, id
+                LIMIT ? OFFSET ?
+                """,
+                (rs, rowNum) -> new StationAuditEntry(
+                        StationId.from(rs.getObject("station_id", UUID.class)),
+                        StationAuditEntry.Action.valueOf(rs.getString("action")),
+                        rs.getObject("actor_id", UUID.class),
+                        rs.getString("details"),
+                        rs.getTimestamp("occurred_at").toInstant()
+                ),
+                id.value(),
+                limit,
+                offset
+        );
+    }
+
     private void record(StationAuditEntry audit) {
         Objects.requireNonNull(audit, "Auditoria nao pode ser nula.");
 

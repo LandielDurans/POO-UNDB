@@ -29,4 +29,10 @@ public interface QueryStationsUseCase {
     List<NearbyStation> nearby(GeoPoint origin, double radiusMeters, int limit);
 
     Optional<StationView> findById(StationId id, boolean includeInactive);
+
+    /**
+     * Postos ativos da cidade, sem diferenciar acentos
+     * nem maiusculas no nome da cidade.
+     */
+    List<StationId> activeInCity(String city, String state);
 }

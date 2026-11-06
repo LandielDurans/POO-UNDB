@@ -1,0 +1,418 @@
+openapi: 3.1.0
+
+info:
+  title: FuelFinder Fuel API
+  version: 0.1.0
+  description: >
+    Fuel prices and availability per station. Station
+    managers publish prices directly; prices more than 35%
+    away from the reference need explicit confirmation.
+    Visitors read the price menu, the history and the
+    liters estimate.
+
+tags:
+  - name: Fuels
+    description: Public price menu, history and liters estimate
+  - name: Station (manager)
+    description: The authenticated manager's own station, STATION_MANAGER role required
+
+paths:
+  /api/v1/stations/{id}/fuels:
+    get:
+      tags: [Fuels]
+      summary: Price menu of an active station
+      operationId: getStationFuels
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: Fuels with a published price, in FuelType order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StationFuels'}
+        '404':
+          $ref: '#/components/responses/StationNotFound'
+
+  /api/v1/stations/{id}/fuels/{fuel}/history:
+    get:
+      tags: [Fuels]
+      summary: Published prices in the last days, oldest first
+      operationId: getFuelPriceHistory
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+        - $ref: '#/components/parameters/Fuel'
+        - name: days
+          in: query
+          schema: {type: integer, default: 30, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: Price history
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceHistory'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/StationNotFound'
+
+  /api/v1/stations/{id}/fuels/{fuel}/estimate:
+    get:
+      tags: [Fuels]
+      summary: Approximate liters for an amount, at the displayed price
+      operationId: estimateLiters
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+        - $ref: '#/components/parameters/Fuel'
+        - name: amount
+          in: query
+          required: true
+          description: BRL, up to 2 decimals
+          schema: {type: number, minimum: 1, maximum: 10000, example: 100.00}
+      responses:
+        '200':
+          description: Liters rounded down to 2 decimals
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FuelEstimate'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Unknown or inactive station (STATION_NOT_FOUND) or no price for this fuel (FUEL_NOT_OFFERED)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409':
+          description: Fuel unavailable (FUEL_UNAVAILABLE)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+
+  /api/v1/manager/station/fuels:
+    get:
+      tags: [Station (manager)]
+      summary: My station's price menu
+      operationId: getManagedStationFuels
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Price menu
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StationFuels'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+
+  /api/v1/manager/station/fuels/{fuel}/price:
+    put:
+      tags: [Station (manager)]
+      summary: Publish a price, effective immediately
+      operationId: publishFuelPrice
+      description: >
+        Checked against the station's 7-day average or, without
+        it, the average of the other active stations of the same
+        city. More than 35% off: 422 PRICE_OUT_OF_RANGE and
+        nothing is published; send again with confirmOutlier
+        true to publish. Both events are audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Fuel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PublishPriceRequest'}
+      responses:
+        '200':
+          description: Price published
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceUpdate'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+        '409':
+          description: Concurrent change (PRICE_MODIFIED)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Outside the plausible range (PRICE_OUT_OF_RANGE)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/PriceOutOfRangeProblem'}
+
+  /api/v1/manager/station/fuels/{fuel}/unavailability:
+    post:
+      tags: [Station (manager)]
+      summary: Mark a fuel as unavailable; the price is kept
+      operationId: markFuelUnavailable
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Fuel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/OperationalReason'}
+                note: {type: string, maxLength: 300, description: Required when reason is OTHER}
+      responses:
+        '200':
+          description: Fuel unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Fuel'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/FuelNotOffered'
+        '409':
+          $ref: '#/components/responses/InvalidFuelState'
+    delete:
+      tags: [Station (manager)]
+      summary: Make a fuel available again
+      operationId: reactivateFuel
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Fuel'
+      responses:
+        '200':
+          description: Fuel available
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Fuel'}
+        '404':
+          $ref: '#/components/responses/FuelNotOffered'
+        '409':
+          $ref: '#/components/responses/InvalidFuelState'
+
+  /api/v1/manager/station/fuels/audit:
+    get:
+      tags: [Station (manager)]
+      summary: Fuel audit of my station, newest first
+      operationId: getManagedStationFuelAudit
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, default: 0, minimum: 0}
+        - name: size
+          in: query
+          schema: {type: integer, default: 20, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Outlier prices (flagged and confirmed) and availability changes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/FuelAuditEvent'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    StationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Fuel:
+      name: fuel
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/FuelType'}
+
+  schemas:
+    FuelType:
+      type: string
+      description: >
+        REGULAR_GASOLINE (comum), PREMIUM_GASOLINE (aditivada),
+        DIESEL, DIESEL_S10, ETHANOL
+      enum: [REGULAR_GASOLINE, PREMIUM_GASOLINE, DIESEL, DIESEL_S10, ETHANOL]
+
+    OperationalReason:
+      type: string
+      enum: [MAINTENANCE, TEMPORARY_SHORTAGE, TEMPORARY_CLOSURE, PENDING_OPERATIONAL_UPDATE, OTHER]
+
+    Fuel:
+      type: object
+      required: [fuel, price, priceUpdatedAt, stale, available]
+      properties:
+        fuel: {$ref: '#/components/schemas/FuelType'}
+        price: {type: number, description: BRL per liter, up to 3 decimals, example: 5.899}
+        priceUpdatedAt: {type: string, format: date-time}
+        stale:
+          type: boolean
+          description: No update for 15 days or more; the price may be outdated
+        available: {type: boolean}
+        unavailability:
+          type: [object, 'null']
+          description: Present only while unavailable
+          properties:
+            reason: {$ref: '#/components/schemas/OperationalReason'}
+            note: {type: [string, 'null']}
+            since: {type: string, format: date-time}
+
+    StationFuels:
+      type: object
+      required: [stationId, fuels]
+      properties:
+        stationId: {type: string, format: uuid}
+        fuels:
+          type: array
+          items: {$ref: '#/components/schemas/Fuel'}
+
+    PriceHistory:
+      type: object
+      required: [stationId, fuel, days, points]
+      properties:
+        stationId: {type: string, format: uuid}
+        fuel: {$ref: '#/components/schemas/FuelType'}
+        days: {type: integer}
+        points:
+          type: array
+          items:
+            type: object
+            required: [price, changedAt]
+            properties:
+              price: {type: number}
+              previousPrice: {type: [number, 'null'], description: Null for the first price}
+              changedAt: {type: string, format: date-time}
+
+    FuelEstimate:
+      type: object
+      required: [stationId, fuel, amount, price, liters, stalePrice]
+      properties:
+        stationId: {type: string, format: uuid}
+        fuel: {$ref: '#/components/schemas/FuelType'}
+        amount: {type: number, example: 100.00}
+        price: {type: number, example: 5.800}
+        liters: {type: number, description: Rounded down, example: 17.24}
+        stalePrice: {type: boolean}
+        warning: {type: [string, 'null'], description: Present when stalePrice is true}
+
+    PublishPriceRequest:
+      type: object
+      additionalProperties: false
+      required: [price]
+      properties:
+        price:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99.999
+          description: BRL per liter, up to 3 decimals
+          example: 5.899
+        confirmOutlier:
+          type: boolean
+          default: false
+          description: Explicit confirmation of a price outside the plausible range
+        justification: {$ref: '#/components/schemas/OperationalReason'}
+        justificationNote:
+          type: string
+          maxLength: 300
+          description: Required when justification is OTHER
+
+    PriceUpdate:
+      type: object
+      required: [fuel]
+      properties:
+        fuel: {$ref: '#/components/schemas/Fuel'}
+        plausibility:
+          type: [object, 'null']
+          description: Null when no reference was available
+          properties:
+            reference: {type: number}
+            referenceSource: {type: string, enum: [STATION_HISTORY, CITY_AVERAGE]}
+            deviationPercent: {type: number, description: Signed; positive above the reference}
+            outlierConfirmed: {type: boolean}
+
+    FuelAuditEvent:
+      type: object
+      properties:
+        fuel: {$ref: '#/components/schemas/FuelType'}
+        action:
+          type: string
+          enum: [OUTLIER_FLAGGED, OUTLIER_CONFIRMED, MARKED_UNAVAILABLE, REACTIVATED]
+        actorId: {type: string, format: uuid}
+        details: {type: [string, 'null']}
+        occurredAt: {type: string, format: date-time}
+
+    Problem:
+      type: object
+      description: RFC 9457-style problem details
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: >
+            STATION_NOT_FOUND, FUEL_NOT_OFFERED, FUEL_UNAVAILABLE,
+            INVALID_FUEL_STATE, PRICE_MODIFIED, PRICE_OUT_OF_RANGE,
+            NOT_A_STATION_MANAGER, UNAUTHENTICATED, ACCESS_DENIED
+
+    PriceOutOfRangeProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            reference: {type: number, example: 5.899}
+            referenceSource: {type: string, enum: [STATION_HISTORY, CITY_AVERAGE]}
+            deviationPercent: {type: number, example: 69.35}
+            maxDeviationPercent: {type: number, example: 35.00}
+
+  responses:
+    BadRequest:
+      description: Invalid price, amount, period, paging, justification or fuel
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Missing or invalid access token (UNAUTHENTICATED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAManager:
+      description: Not a station manager (ACCESS_DENIED), or the role without an active link (NOT_A_STATION_MANAGER)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    StationNotFound:
+      description: Unknown or inactive station (STATION_NOT_FOUND)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    FuelNotOffered:
+      description: No price published for this fuel (FUEL_NOT_OFFERED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    InvalidFuelState:
+      description: Already unavailable, or already available (INVALID_FUEL_STATE)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

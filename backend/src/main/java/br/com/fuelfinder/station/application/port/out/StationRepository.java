@@ -42,6 +42,13 @@ public interface StationRepository {
 
     List<StationDistance> findNearby(GeoPoint origin, double radiusMeters, int limit);
 
+    List<StationId> findActiveIdsInCity(String city, String state);
+
+    /**
+     * Auditoria do posto, da mais recente para a mais antiga.
+     */
+    List<StationAuditEntry> findAudit(StationId id, int offset, int limit);
+
     record StationDistance(Station station, double distanceMeters) {
     }
 }
