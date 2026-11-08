@@ -1,7 +1,6 @@
 // Regras iguais às do backend (PasswordPolicy.java e RegisterRequest).
 // O front valida para dar resposta rápida; o backend continua sendo a autoridade.
 
-export const PASSWORD_MIN = 15;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 

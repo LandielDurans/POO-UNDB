@@ -551,10 +551,6 @@ A workflow `.github/workflows/ci.yml` executa `./mvnw -B -ntp clean verify` para
 
 1. **Concluídas:** 29A (PR #9), 30 (PR #11) e 31 (PR #18): cadastro, verificação e envio do e-mail.
 2. **Etapa atual (32):** login, sessões com refresh token revogável, JWT, Spring Security e SUPER_ADMIN inicial.
-3. **Etapa 33:** módulo de postos (cadastro pelo ADMIN, PostGIS, busca por nome e por proximidade).
-4. **Etapa 34:** navegação com GraphHopper em Docker.
-5. **Etapas 35–37:** gerente vinculado e preços; ranking; avaliações e favoritos.
-6. Depois do MVP: recuperação de senha, login com Google/Apple, reenvio de verificação e limites de tentativas.
 3. **Etapa 33:** módulo de postos — ver `docs/backend/station-guide.md`. A configuração de segurança passou a exigir `ADMIN` em todo `/api/v1/admin/**` e aceita rotas públicas declaradas por cada módulo (`RouteAuthorization`).
 4. **Etapa 34:** navegação com GraphHopper em Docker — ver `docs/backend/navigation-guide.md`.
 5. **Etapa 35:** gerente vinculado pelo ADMIN, preços e disponibilidade — ver a seção de gerentes em `docs/backend/station-guide.md` e `docs/backend/fuel-guide.md`. O papel `STATION_MANAGER` é concedido e retirado pelo módulo de postos (porta `StationManagerAccountsUseCase`); na saída do gerente, todas as sessões dele são revogadas.
