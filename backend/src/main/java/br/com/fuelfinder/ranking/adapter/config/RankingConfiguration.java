@@ -2,7 +2,7 @@ package br.com.fuelfinder.ranking.adapter.config;
 
 import br.com.fuelfinder.fuel.application.port.in.QueryStationFuelsUseCase;
 import br.com.fuelfinder.ranking.adapter.out.fuel.RankingPricesAdapter;
-import br.com.fuelfinder.ranking.adapter.out.rating.NoStationRatings;
+import br.com.fuelfinder.ranking.adapter.out.rating.ReviewRatingsAdapter;
 import br.com.fuelfinder.ranking.adapter.out.station.RankingStationsAdapter;
 import br.com.fuelfinder.ranking.application.port.in.RankStationsUseCase;
 import br.com.fuelfinder.ranking.application.port.out.StationRatings;
@@ -11,6 +11,7 @@ import br.com.fuelfinder.ranking.domain.service.StationRanker;
 import br.com.fuelfinder.ranking.domain.strategy.BestValueStrategy;
 import br.com.fuelfinder.ranking.domain.strategy.CheapestStrategy;
 import br.com.fuelfinder.ranking.domain.strategy.NearestStrategy;
+import br.com.fuelfinder.review.application.port.in.QueryReviewsUseCase;
 import br.com.fuelfinder.station.application.port.in.QueryStationsUseCase;
 
 import org.springframework.context.annotation.Bean;
@@ -34,11 +35,9 @@ public class RankingConfiguration {
         ));
     }
 
-    // Sem modulo de avaliacoes ainda: a Etapa 37 troca
-    // este bean pelas medias reais.
     @Bean
-    public StationRatings stationRatings() {
-        return new NoStationRatings();
+    public StationRatings stationRatings(QueryReviewsUseCase reviews) {
+        return new ReviewRatingsAdapter(reviews);
     }
 
     @Bean
