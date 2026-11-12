@@ -33,7 +33,7 @@ Authorization: Bearer <access token>
 - `price`: o preço do combustível escolhido;
 - `relativePrice`: sem filtro, 0,97 quer dizer 3% abaixo da média da região;
 - `prices`: todos os combustíveis do posto, com `stale` e `available`;
-- `averageRating`: nulo até a Etapa 37;
+- `averageRating`: média das avaliações, nula para posto sem avaliações;
 - `score`: só no custo-benefício.
 
 ## 2. Regras comuns
@@ -67,7 +67,7 @@ nota = 100 × (0,5 × preço + 0,3 × distância + 0,2 × avaliação) × (0,7 +
 ```
 
 - **Preço e distância** vão de 0 (pior entre os candidatos) a 1 (melhor). A comparação é só entre os postos com preço e abertos.
-- **Avaliação:** de 0 (nota 1) a 1 (nota 5). Sem avaliações, vale 0,5 (neutra). Até a Etapa 37, todos os postos usam a neutra.
+- **Avaliação:** a média geral das avaliações ativas (2.36), de 0 (nota 1) a 1 (nota 5). Sem avaliações, vale 0,5 (neutra).
 - **Cobertura:** reduz em até 30% a nota de quem não informa todos os combustíveis comparados. Evita recomendar como melhor um posto com informação insuficiente (2.32, 2.33).
 
 Exemplo (gasolina): A a 1 km por R$ 6,00, B a 3 km por R$ 5,50.
@@ -86,7 +86,7 @@ O preço pesa mais que a distância, então B vence.
 | Domínio | `RankingContext` | Índices de preço, cobertura e limites para normalizar |
 | Domínio | `StationRanker` | Aplica as regras comuns e a estratégia escolhida |
 | Aplicação | `RankingService` | Junta postos próximos, preços e avaliações |
-| Adapters | `RankingStationsAdapter`, `RankingPricesAdapter`, `NoStationRatings` | Pontes para os módulos `station` e `fuel`, e a média de avaliações, que fica vazia até a Etapa 37 |
+| Adapters | `RankingStationsAdapter`, `RankingPricesAdapter`, `ReviewRatingsAdapter` | Pontes para os módulos `station`, `fuel` e `review` |
 
 Nova estratégia: implementar `RankingStrategy`, criar o valor em `RankingCriterion` e registrar na `RankingConfiguration`. O `StationRanker` recusa subir sem uma estratégia para cada critério.
 

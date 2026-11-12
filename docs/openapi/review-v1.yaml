@@ -1,0 +1,358 @@
+openapi: 3.1.0
+
+info:
+  title: FuelFinder Review and Favorite API
+  version: 0.1.0
+  description: >
+    Station reviews (four scores from 1 to 5, overall computed
+    by the backend, published immediately, editable by the
+    author for 3 minutes, one review per station every 7 days,
+    ADMIN moderation) and the logged-in user's favorite
+    stations.
+
+tags:
+  - name: Reviews
+  - name: Reviews (admin)
+  - name: Favorites
+
+paths:
+  /api/v1/stations/{id}/reviews:
+    get:
+      tags: [Reviews]
+      summary: Active reviews of a station, newest first
+      operationId: listStationReviews
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+        - name: page
+          in: query
+          schema: {type: integer, default: 0, minimum: 0}
+        - name: size
+          in: query
+          schema: {type: integer, default: 20, minimum: 1, maximum: 50}
+      responses:
+        '200':
+          description: Page of reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Review'}
+                  page: {type: integer}
+                  size: {type: integer}
+                  total: {type: integer}
+        '404':
+          $ref: '#/components/responses/StationNotFound'
+    post:
+      tags: [Reviews]
+      summary: Review a station
+      operationId: reviewStation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRequest'}
+      responses:
+        '201':
+          description: Review published
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Review'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/StationNotFound'
+        '409':
+          description: Reviewed this station less than 7 days ago (REVIEW_TOO_SOON, with nextAllowedAt)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+
+  /api/v1/stations/{id}/reviews/summary:
+    get:
+      tags: [Reviews]
+      summary: Average rating of a station, overall and per criterion
+      operationId: getStationRating
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: Averages of active reviews; null without reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stationId: {type: string, format: uuid}
+                  count: {type: integer}
+                  averageRating: {type: [number, 'null'], example: 4.25}
+                  service: {type: [number, 'null']}
+                  cleanliness: {type: [number, 'null']}
+                  fuelQuality: {type: [number, 'null']}
+                  price: {type: [number, 'null']}
+        '404':
+          $ref: '#/components/responses/StationNotFound'
+
+  /api/v1/reviews/{reviewId}:
+    put:
+      tags: [Reviews]
+      summary: Edit my review, up to 3 minutes after publishing
+      operationId: editReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReviewId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRequest'}
+      responses:
+        '200':
+          description: Review updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Review'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/NotOwned'
+        '404':
+          $ref: '#/components/responses/ReviewNotFound'
+        '409':
+          description: Edit window closed (REVIEW_EDIT_WINDOW_CLOSED) or review deleted/removed (INVALID_REVIEW_STATE)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+    delete:
+      tags: [Reviews]
+      summary: Delete my review, at any time
+      operationId: deleteReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReviewId'
+      responses:
+        '204':
+          description: Review deleted
+        '403':
+          $ref: '#/components/responses/NotOwned'
+        '404':
+          $ref: '#/components/responses/ReviewNotFound'
+        '409':
+          description: Already deleted or removed (INVALID_REVIEW_STATE)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+
+  /api/v1/admin/reviews/{reviewId}/removal:
+    post:
+      tags: [Reviews (admin)]
+      summary: Remove an inappropriate review (audited)
+      operationId: removeReview
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReviewId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [OFFENSIVE, SPAM, FALSE_INFORMATION, IRRELEVANT, OTHER]
+                note: {type: string, maxLength: 300, description: Required when reason is OTHER}
+      responses:
+        '204':
+          description: Review removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Not an ADMIN (ACCESS_DENIED)
+        '404':
+          $ref: '#/components/responses/ReviewNotFound'
+        '409':
+          description: Already deleted or removed (INVALID_REVIEW_STATE)
+
+  /api/v1/me/favorites:
+    get:
+      tags: [Favorites]
+      summary: My favorite stations, most recent first
+      operationId: listFavorites
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Favorites; inactive stations are left out
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Favorite'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/me/favorites/{stationId}:
+    put:
+      tags: [Favorites]
+      summary: Add a station to my favorites (idempotent)
+      operationId: addFavorite
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: stationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204':
+          description: In the favorites
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/StationNotFound'
+    delete:
+      tags: [Favorites]
+      summary: Remove a station from my favorites (idempotent)
+      operationId: removeFavorite
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: stationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204':
+          description: Not in the favorites
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    StationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ReviewId:
+      name: reviewId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+
+  schemas:
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [service, cleanliness, fuelQuality, price]
+      properties:
+        service: {type: integer, minimum: 1, maximum: 5, description: Atendimento}
+        cleanliness: {type: integer, minimum: 1, maximum: 5, description: Estrutura e limpeza}
+        fuelQuality: {type: integer, minimum: 1, maximum: 5, description: Qualidade do combustivel}
+        price: {type: integer, minimum: 1, maximum: 5, description: Preco}
+        comment: {type: [string, 'null'], maxLength: 500}
+
+    Review:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        stationId: {type: string, format: uuid}
+        scores:
+          type: object
+          properties:
+            service: {type: integer}
+            cleanliness: {type: integer}
+            fuelQuality: {type: integer}
+            price: {type: integer}
+        overall: {type: number, description: Average of the four scores, example: 4.25}
+        comment: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        mine: {type: boolean, description: Written by the logged-in user}
+        editableUntil:
+          type: [string, 'null']
+          format: date-time
+          description: Mine and still editable until this instant
+
+    Favorite:
+      type: object
+      properties:
+        stationId: {type: string, format: uuid}
+        name: {type: string}
+        brand: {type: [string, 'null']}
+        address:
+          type: object
+          properties:
+            street: {type: string}
+            city: {type: string}
+            state: {type: string}
+        location:
+          type: object
+          properties:
+            latitude: {type: number}
+            longitude: {type: number}
+        operatingStatus: {type: string, enum: [OPEN, CLOSED, TEMPORARILY_CLOSED]}
+        addedAt: {type: string, format: date-time}
+
+    Problem:
+      type: object
+      description: RFC 9457-style problem details
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: >
+            STATION_NOT_FOUND, REVIEW_NOT_FOUND, REVIEW_NOT_OWNED,
+            REVIEW_TOO_SOON, REVIEW_EDIT_WINDOW_CLOSED,
+            INVALID_REVIEW_STATE, REVIEW_MODIFIED, UNAUTHENTICATED,
+            ACCESS_DENIED
+
+  responses:
+    BadRequest:
+      description: Invalid scores, comment or reason
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Missing or invalid access token (UNAUTHENTICATED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    StationNotFound:
+      description: Unknown or inactive station (STATION_NOT_FOUND)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ReviewNotFound:
+      description: Unknown review (REVIEW_NOT_FOUND)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotOwned:
+      description: Someone else's review (REVIEW_NOT_OWNED)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
