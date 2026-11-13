@@ -40,6 +40,6 @@ export function managerErrorMessage(code?: string, status?: number) {
     case "INVALID_STATION_STATE": return "Essa ação não vale para o estado atual do posto.";
   }
   if (status === 0) return "Sem conexão com o servidor.";
-  if (status === 400) return "Dados inválidos. Confira o valor (até R$ 99,999).";
+  if (status === 400) return "Dados inválidos. Confira o valor (até R$ 99,99).";
   return "O servidor falhou. Tente de novo.";
 }
