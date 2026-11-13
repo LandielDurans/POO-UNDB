@@ -37,12 +37,35 @@ export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return request<T>(path, { signal });
 }
 
+// GET público que manda o token quando a pessoa está logada (ex.: marca "mine" nas avaliações).
+export function getJsonMaybeAuth<T>(path: string): Promise<T> {
+  return getSession() ? authRequest<T>(path).catch(() => request<T>(path, {})) : request<T>(path, {});
+}
+
 // POST com JSON. Respostas sem corpo (204) devolvem undefined.
 export function postJson<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+}
+
+export function authPostJson<T>(path: string, body: unknown): Promise<T> {
+  return authRequest<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Rota protegida com qualquer método; body opcional vai como JSON.
+export function authJson<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  return authRequest<T>(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
 }
 
