@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { FuelPrices } from "@/components/fuel-prices";
 import { StationCover } from "@/components/station-cover";
 import { StationStatus } from "@/components/station-status";
 import { primaryButton } from "@/components/ui/button";
@@ -33,7 +34,11 @@ export function StationDetails({ id }: { id: string }) {
   );
 
   useEffect(() => load(false), [load]);
-  useAutoRefresh(() => load(true));
+  const [refreshKey, setRefreshKey] = useState(0);
+  useAutoRefresh(() => {
+    load(true);
+    setRefreshKey((k) => k + 1);
+  });
 
   if (state.kind === "loading") {
     return (
@@ -91,7 +96,10 @@ export function StationDetails({ id }: { id: string }) {
         </p>
       ) : null}
 
-      <dl className="mt-6 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+      <FuelPrices stationId={station.id} refreshKey={refreshKey} />
+
+      <h2 className="mt-8 text-xl font-bold text-ink">Sobre o posto</h2>
+      <dl className="mt-3 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
         <div className="px-5 py-4">
           <dt className="text-sm text-muted">Endereço</dt>
           <dd className="font-semibold text-ink">
