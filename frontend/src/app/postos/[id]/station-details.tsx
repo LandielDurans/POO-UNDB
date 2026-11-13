@@ -116,23 +116,26 @@ export function StationDetails({ id }: { id: string }) {
         </div>
       </dl>
 
-      {/* Por enquanto a rota abre no app de mapa do celular. A rota dentro do FuelFinder vem com o módulo de navegação. */}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+      {/* Rota dentro do app (precisa de login). Waze e Maps ficam como alternativa. */}
+      <Link href={`/postos/${station.id}/rota`} className={`${primaryButton} mt-6 w-full`}>
+        Ir até lá
+      </Link>
+      <div className="mt-3 grid grid-cols-2 gap-3">
         <a
           href={`https://waze.com/ul?ll=${encodeURIComponent(destination)}&navigate=yes`}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${primaryButton} flex-1`}
+          className="inline-flex h-12 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          Ir com Waze
+          Abrir no Waze
         </a>
         <a
           href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-12 flex-1 items-center justify-center rounded-full px-5 font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="inline-flex h-12 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          Ir com Google Maps
+          Google Maps
         </a>
       </div>
     </article>

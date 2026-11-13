@@ -32,7 +32,9 @@ export function LoginForm() {
     setLoading(true);
     try {
       await login({ email: email.trim(), password });
-      router.push("/conta");
+      // ?next= volta pra onde a pessoa estava (ex.: a rota). Só aceita caminho interno.
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/conta");
     } catch (error) {
       setServerError(messageFor(error));
       setLoading(false);
