@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/logo-mark";
 
-// Moldura das telas de conta: topo verde com a gota (igual à intro)
-// e um painel claro que sobe por cima, com cara de app no celular.
+// Moldura das telas de conta (entrar e criar conta): logo no topo
+// e o formulário centralizado, nas cores do tema do app.
 export function AuthShell({
   title,
   subtitle,
@@ -13,26 +13,22 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="brand-glow px-4 pb-16 pt-8 sm:pb-20 sm:pt-12">
-        <Link
-          href="/"
-          aria-label="FuelFinder, página inicial"
-          className="mx-auto flex w-fit flex-col items-center gap-3 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lane"
-        >
-          <LogoMark className="h-20 w-[4.5rem] drop-shadow-[0_10px_14px_oklch(0.2_0.05_165/0.45)]" />
-          <span className="text-2xl font-extrabold tracking-tight text-on-brand">
-            Fuel<span className="text-lane">Finder</span>
-          </span>
-        </Link>
-      </header>
+    <div className="flex min-h-screen flex-col items-center bg-canvas px-4 py-10 sm:py-16">
+      <Link
+        href="/"
+        aria-label="FuelFinder, página inicial"
+        className="flex flex-col items-center gap-2 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <LogoMark className="h-24 w-24" />
+        <span className="text-3xl font-extrabold tracking-tight text-ink">
+          Fuel<span className="text-brand">Finder</span>
+        </span>
+      </Link>
 
-      <main className="-mt-8 flex-1 rounded-t-[2rem] bg-canvas px-4 pb-12 pt-8 sm:mx-auto sm:mb-12 sm:w-full sm:max-w-md sm:flex-none sm:rounded-[2rem] sm:bg-surface sm:px-8 sm:shadow-[0_24px_48px_-24px_oklch(0.2_0.05_165/0.35)]">
-        <div className="mx-auto max-w-md">
-          <h1 className="text-3xl font-bold tracking-tight text-ink">{title}</h1>
-          <p className="mt-2 text-base text-muted">{subtitle}</p>
-          <div className="mt-8">{children}</div>
-        </div>
+      <main className="mt-10 w-full max-w-sm">
+        <h1 className="text-center text-2xl font-bold tracking-tight text-ink">{title}</h1>
+        <p className="mt-2 text-center text-sm text-muted">{subtitle}</p>
+        <div className="mt-8">{children}</div>
       </main>
     </div>
   );

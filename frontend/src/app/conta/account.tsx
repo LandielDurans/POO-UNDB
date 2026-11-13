@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, primaryButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { getMe, logout, logoutAll } from "@/lib/identity-api";
@@ -82,6 +83,12 @@ export function Account() {
           <dd className="break-all font-semibold text-ink">{user.email}</dd>
         </div>
       </dl>
+
+      {user.roles.some((r) => r === "ADMIN" || r === "SUPER_ADMIN") ? (
+        <Link href="/admin/postos" className={`${primaryButton} bg-ink hover:bg-ink/90`}>
+          Administrar postos
+        </Link>
+      ) : null}
 
       <div className="flex flex-col gap-3">
         <Button type="button" onClick={() => handleLogout(false)} loading={leaving}>
