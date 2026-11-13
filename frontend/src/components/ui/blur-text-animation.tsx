@@ -59,12 +59,14 @@ export default function BlurTextAnimation({
       const baseDelay = index * 0.06;
       const microVariation = (seeded(index) - 0.5) * 0.05;
 
+      // Arredondado: servidor e navegador podem diferir na última casa decimal e o React acusa.
+      const r = (n: number) => Math.round(n * 1000) / 1000;
       return {
         text: word,
-        duration: 2.2 + Math.cos(index * 0.3) * 0.3,
-        delay: baseDelay + exponentialDelay + microVariation,
+        duration: r(2.2 + Math.cos(index * 0.3) * 0.3),
+        delay: r(baseDelay + exponentialDelay + microVariation),
         blur: 12 + Math.floor(seeded(index + 100) * 8),
-        scale: 0.9 + Math.sin(index * 0.2) * 0.05,
+        scale: r(0.9 + Math.sin(index * 0.2) * 0.05),
       };
     });
   }, [text, words]);
