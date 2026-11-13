@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogoMark } from "@/components/logo-mark";
+import { LogoMark, Wordmark } from "@/components/logo-mark";
 import { Spinner } from "@/components/ui/spinner";
 
 // Tempo total na tela. Precisa bater com o fim da animação "intro-sair" em globals.css
@@ -31,9 +31,7 @@ export function Intro() {
       <div className="intro-gota drop-shadow-[0_18px_24px_oklch(0.2_0.05_165/0.45)]">
         <LogoMark className="h-36 w-36" />
       </div>
-      <p className="intro-nome text-5xl font-extrabold tracking-tight text-on-brand">
-        Fuel<span className="text-lane">Finder</span>
-      </p>
+      <p className="intro-nome"><Wordmark className="text-5xl" /></p>
       <p className="intro-frase -mt-2 text-xl text-on-brand/85">Bora economizar?</p>
       <div className="intro-frase mt-4 text-on-brand/80">
         <Spinner className="h-8 w-8" />

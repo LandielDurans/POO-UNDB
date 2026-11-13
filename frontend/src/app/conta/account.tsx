@@ -84,11 +84,24 @@ export function Account() {
         </div>
       </dl>
 
-      {user.roles.some((r) => r === "ADMIN" || r === "SUPER_ADMIN") ? (
-        <Link href="/admin/postos" className={`${primaryButton} bg-ink hover:bg-ink/90`}>
-          Administrar postos
+      <nav className="grid gap-3 sm:grid-cols-2">
+        {user.roles.some((r) => r === "ADMIN" || r === "SUPER_ADMIN") ? (
+          <Link href="/admin/postos" className={`${primaryButton} bg-ink hover:bg-ink/90 sm:col-span-2`}>
+            Administrar postos
+          </Link>
+        ) : null}
+        {user.roles.includes("STATION_MANAGER") ? (
+          <Link href="/gerente" className={`${primaryButton} bg-ink hover:bg-ink/90 sm:col-span-2`}>
+            Meu posto (preços)
+          </Link>
+        ) : null}
+        <Link href="/favoritos" className="inline-flex h-12 items-center justify-center rounded-full font-semibold text-ink ring-1 ring-line hover:bg-sunk">
+          ♥ Favoritos
         </Link>
-      ) : null}
+        <Link href="/ranking" className="inline-flex h-12 items-center justify-center rounded-full font-semibold text-ink ring-1 ring-line hover:bg-sunk">
+          Ranking de postos
+        </Link>
+      </nav>
 
       <div className="flex flex-col gap-3">
         <Button type="button" onClick={() => handleLogout(false)} loading={leaving}>

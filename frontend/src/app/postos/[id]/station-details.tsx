@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { FavoriteButton } from "@/components/favorite-button";
 import { FuelPrices } from "@/components/fuel-prices";
+import { PriceHistory } from "@/components/price-history";
+import { StationReviews } from "@/components/station-reviews";
 import { StationCover } from "@/components/station-cover";
 import { StationStatus } from "@/components/station-status";
 import { primaryButton } from "@/components/ui/button";
@@ -87,7 +90,10 @@ export function StationDetails({ id }: { id: string }) {
           <h1 className="text-3xl font-bold tracking-tight text-ink">{station.name}</h1>
           {station.brand ? <p className="mt-1 font-medium text-brand-strong">{station.brand}</p> : null}
         </div>
-        <StationStatus status={station.operatingStatus} />
+        <div className="flex items-center gap-2">
+          <StationStatus status={station.operatingStatus} />
+          <FavoriteButton stationId={station.id} />
+        </div>
       </div>
 
       {station.temporaryClosure ? (
@@ -97,6 +103,7 @@ export function StationDetails({ id }: { id: string }) {
       ) : null}
 
       <FuelPrices stationId={station.id} refreshKey={refreshKey} />
+      <PriceHistory stationId={station.id} />
 
       <h2 className="mt-8 text-xl font-bold text-ink">Sobre o posto</h2>
       <dl className="mt-3 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
@@ -138,6 +145,8 @@ export function StationDetails({ id }: { id: string }) {
           Google Maps
         </a>
       </div>
+
+      <StationReviews stationId={station.id} />
     </article>
   );
 }

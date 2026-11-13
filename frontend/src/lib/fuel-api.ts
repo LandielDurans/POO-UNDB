@@ -1,5 +1,11 @@
 import { getJson } from "@/lib/api";
-import type { FuelEstimate, FuelType, StationFuels } from "@/types/fuel";
+import type { FuelEstimate, FuelType, PriceHistory, StationFuels } from "@/types/fuel";
+
+export function getPriceHistory(stationId: string, fuel: FuelType, days = 30) {
+  return getJson<PriceHistory>(
+    `/api/v1/stations/${encodeURIComponent(stationId)}/fuels/${fuel}/history?days=${days}`,
+  );
+}
 
 // Rotas públicas: qualquer um vê o preço, sem login.
 
