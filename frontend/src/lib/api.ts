@@ -54,6 +54,16 @@ export function authPostJson<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
+// Rota protegida com qualquer método; body opcional vai como JSON.
+export function authJson<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  return authRequest<T>(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+}
+
 // Chamada de rota protegida: manda o access token no header.
 // Se der 401 (token de 15 min venceu), renova com o refresh token e tenta de novo uma vez.
 export async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {

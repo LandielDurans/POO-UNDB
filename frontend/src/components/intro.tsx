@@ -29,7 +29,7 @@ export function Intro() {
       className="intro brand-glow fixed inset-0 z-50 flex flex-col items-center justify-center gap-6"
     >
       <div className="intro-gota drop-shadow-[0_18px_24px_oklch(0.2_0.05_165/0.45)]">
-        <LogoMark className="h-40 w-36" />
+        <LogoMark className="h-36 w-36" />
       </div>
       <p className="intro-nome text-5xl font-extrabold tracking-tight text-on-brand">
         Fuel<span className="text-lane">Finder</span>

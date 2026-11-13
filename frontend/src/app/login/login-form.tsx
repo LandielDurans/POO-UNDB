@@ -54,6 +54,7 @@ export function LoginForm() {
         label="E-mail"
         type="email"
         autoComplete="email"
+        placeholder="voce@exemplo.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         error={emailError}
@@ -63,6 +64,7 @@ export function LoginForm() {
         label="Senha"
         type="password"
         autoComplete="current-password"
+        placeholder="Senha"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         error={passwordError}
@@ -72,10 +74,10 @@ export function LoginForm() {
         Entrar
       </Button>
 
-      <p className="text-center text-sm text-muted">
-        Ainda não tem conta?{" "}
-        <Link href="/cadastro" className="font-semibold text-brand-strong underline">
-          Cadastre-se
+      <p className="mt-2 text-center text-sm text-muted">
+        Não tem conta?{" "}
+        <Link href="/cadastro" className="font-semibold text-brand-strong underline-offset-4 hover:underline">
+          Crie uma
         </Link>
       </p>
     </form>
