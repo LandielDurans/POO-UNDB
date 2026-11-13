@@ -7,7 +7,9 @@ import br.com.fuelfinder.fuel.application.model.PriceChange;
 import br.com.fuelfinder.fuel.domain.enums.FuelType;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -23,6 +25,13 @@ public interface QueryStationFuelsUseCase {
      * ordem de FuelType.
      */
     List<FuelView> menu(UUID stationId);
+
+    /**
+     * Combustiveis de varios postos de uma vez (ex.: o
+     * ranking). Nao confere se os postos estao ativos:
+     * quem chama ja os escolheu.
+     */
+    Map<UUID, List<FuelView>> currentFuels(Collection<UUID> stationIds);
 
     /**
      * Precos publicados nos ultimos days dias (2.20).

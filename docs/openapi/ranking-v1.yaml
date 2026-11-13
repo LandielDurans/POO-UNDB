@@ -1,0 +1,144 @@
+openapi: 3.1.0
+
+info:
+  title: FuelFinder Ranking API
+  version: 0.1.0
+  description: >
+    Ranks active stations around the user's position:
+    cheapest, nearest or best value (price > distance >
+    average rating, fixed weights). The position is used
+    only for the request and is never stored.
+
+tags:
+  - name: Ranking
+    description: Compare nearby stations
+
+paths:
+  /api/v1/rankings:
+    get:
+      tags: [Ranking]
+      summary: Rank nearby active stations
+      operationId: rankStations
+      description: >
+        Stations without price information lose priority
+        (except for NEAREST) and temporarily closed stations
+        go last. Unavailable fuels count as missing. Stale
+        prices are not penalized. Without a fuel, every
+        available fuel is compared against the area average.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: latitude
+          in: query
+          required: true
+          schema: {type: number, minimum: -90, maximum: 90}
+        - name: longitude
+          in: query
+          required: true
+          schema: {type: number, minimum: -180, maximum: 180}
+        - name: radiusKm
+          in: query
+          schema: {type: number, default: 5, exclusiveMinimum: 0, maximum: 50}
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, minimum: 1, maximum: 50}
+        - name: criterion
+          in: query
+          schema:
+            type: string
+            enum: [CHEAPEST, NEAREST, BEST_VALUE]
+            default: BEST_VALUE
+        - name: fuel
+          in: query
+          description: Compare a single fuel; omit to compare all available fuels
+          schema:
+            type: string
+            enum: [REGULAR_GASOLINE, PREMIUM_GASOLINE, DIESEL, DIESEL_S10, ETHANOL]
+      responses:
+        '200':
+          description: Ranking, best first (Cache-Control no-store)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ranking'}
+        '400':
+          description: Invalid position, radius, limit, criterion or fuel
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Missing or invalid access token (UNAUTHENTICATED)
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Ranking:
+      type: object
+      required: [criterion, items]
+      properties:
+        criterion: {type: string, enum: [CHEAPEST, NEAREST, BEST_VALUE]}
+        fuel: {type: [string, 'null'], description: Fuel compared; null for all}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RankingItem'}
+
+    RankingItem:
+      type: object
+      required: [position, station, distanceMeters, priceInfo, prices]
+      properties:
+        position: {type: integer, minimum: 1}
+        station:
+          type: object
+          properties:
+            id: {type: string, format: uuid}
+            name: {type: string}
+            brand: {type: [string, 'null']}
+            address:
+              type: object
+              properties:
+                street: {type: string}
+                city: {type: string}
+                state: {type: string}
+            location:
+              type: object
+              properties:
+                latitude: {type: number}
+                longitude: {type: number}
+            operatingStatus: {type: string, enum: [OPEN, CLOSED, TEMPORARILY_CLOSED]}
+        distanceMeters: {type: integer, description: Straight-line distance}
+        priceInfo:
+          type: string
+          enum: [COMPLETE, PARTIAL, MISSING]
+          description: PARTIAL and MISSING lose priority
+        price: {type: [number, 'null'], description: Price of the chosen fuel}
+        relativePrice:
+          type: [number, 'null']
+          description: Without a fuel filter, 0.97 means 3% below the area average
+        prices:
+          type: array
+          items:
+            type: object
+            properties:
+              fuel: {type: string}
+              price: {type: number}
+              stale: {type: boolean, description: Informative only; not penalized}
+              available: {type: boolean}
+        averageRating: {type: [number, 'null'], description: 1 to 5; null without reviews}
+        score: {type: [number, 'null'], description: BEST_VALUE only, 0 to 100}
+
+    Problem:
+      type: object
+      description: RFC 9457-style problem details
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code: {type: string}
