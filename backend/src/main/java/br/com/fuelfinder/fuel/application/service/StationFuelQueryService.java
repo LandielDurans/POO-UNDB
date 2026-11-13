@@ -18,10 +18,13 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public final class StationFuelQueryService implements QueryStationFuelsUseCase {
 
@@ -54,6 +57,24 @@ public final class StationFuelQueryService implements QueryStationFuelsUseCase {
                 .sorted(Comparator.comparing(StationFuel::getFuel))
                 .map(fuel -> view(fuel, now))
                 .toList();
+    }
+
+    @Override
+    public Map<UUID, List<FuelView>> currentFuels(Collection<UUID> stationIds) {
+        Objects.requireNonNull(stationIds, "Postos nao podem ser nulos.");
+
+        if (stationIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Instant now = clock.instant();
+
+        return repository.findAllByStations(stationIds).stream()
+                .sorted(Comparator.comparing(StationFuel::getFuel))
+                .collect(Collectors.groupingBy(
+                        StationFuel::getStationId,
+                        Collectors.mapping(fuel -> view(fuel, now), Collectors.toList())
+                ));
     }
 
     @Override

@@ -76,6 +76,22 @@ public class StationFuelPersistenceAdapter implements StationFuelRepository, Pri
     }
 
     @Override
+    public List<StationFuel> findAllByStations(Collection<UUID> stationIds) {
+        if (stationIds.isEmpty()) {
+            return List.of();
+        }
+
+        String placeholders = String.join(", ", Collections.nCopies(stationIds.size(), "?"));
+
+        return jdbc.query(
+                "SELECT " + FUEL_COLUMNS + " FROM fuel_station_fuels"
+                        + " WHERE station_id IN (" + placeholders + ")",
+                FUEL,
+                stationIds.toArray()
+        );
+    }
+
+    @Override
     @Transactional
     public void savePrice(StationFuel fuel, PriceChange change, FuelAuditEntry audit) {
         Objects.requireNonNull(fuel, "Combustivel nao pode ser nulo.");
