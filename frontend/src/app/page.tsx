@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ExemploComparacao } from "@/components/exemplo-comparacao";
 import { Intro } from "@/components/intro";
+import { INTRO_MS } from "@/lib/intro-timing";
+import BlurTextAnimation from "@/components/ui/blur-text-animation";
 import { SiteHeader } from "@/components/site-header";
 import { primaryButton } from "@/components/ui/button";
 
@@ -18,8 +20,21 @@ export default function HomePage() {
 
       <main className="mx-auto grid max-w-5xl gap-12 px-4 pb-16 pt-10 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-16 lg:pt-20">
         <section>
-          <h1 className="font-display text-[clamp(2.25rem,7vw,3.75rem)] font-extrabold leading-[1.05] tracking-tight text-ink">
-            Encha o tanque sem esvaziar o bolso.
+          {/* O título entra palavra por palavra, saindo do desfoque, logo depois que a intro sai.
+              O leitor de tela lê o texto do sr-only; a animação é só visual. */}
+          <h1>
+            <span className="sr-only">Encha o tanque sem esvaziar o bolso.</span>
+            <span aria-hidden="true">
+              <BlurTextAnimation
+                text="Encha o tanque sem esvaziar o bolso."
+                className=""
+                fontSize="text-[clamp(2.25rem,7vw,3.75rem)]"
+                fontFamily="font-display font-extrabold !leading-[1.05] !tracking-tight"
+                textColor="text-ink"
+                startDelay={INTRO_MS}
+                loop={false}
+              />
+            </span>
           </h1>
           <p className="mt-5 max-w-[34ch] text-lg text-muted">
             Nem sempre o posto mais barato é o que vale a pena. A gente faz a conta e te mostra onde
