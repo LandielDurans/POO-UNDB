@@ -30,6 +30,7 @@ A implementação atual segue **arquitetura hexagonal (Ports and Adapters)**: o 
 | Login, sessões e JWT (Etapa 32) | **Implementados** | Login, refresh de uso único, logout, logout geral, `/users/me`; Spring Security protege todas as rotas não públicas |
 | SUPER_ADMIN inicial (Etapa 32) | **Implementado** | Criado na subida a partir de `SUPER_ADMIN_EMAIL`/`SUPER_ADMIN_PASSWORD`, só se não existir |
 | Login com Google/Apple, recuperação de senha | **Planejados** | Fora do MVP de 13/11 |
+| Perfil, sessões e administração de contas (Etapa 38) | **Implementados** | Ver `docs/backend/account-guide.md` |
 
 **Atenção para Frontend e QA:** após `POST /api/v1/auth/register`, o agendador envia em poucos segundos um e-mail com o link `http://localhost:3000/verificar-email?token=...`. Em dev o e-mail **não sai da máquina**: abra a caixa do Mailpit em `http://localhost:8025`. Enviar `"string"` ou outro token inventado para o endpoint de verificação deve retornar `400`.
 
@@ -556,7 +557,8 @@ A workflow `.github/workflows/ci.yml` executa `./mvnw -B -ntp clean verify` para
 5. **Etapa 35:** gerente vinculado pelo ADMIN, preços e disponibilidade — ver a seção de gerentes em `docs/backend/station-guide.md` e `docs/backend/fuel-guide.md`. O papel `STATION_MANAGER` é concedido e retirado pelo módulo de postos (porta `StationManagerAccountsUseCase`); na saída do gerente, todas as sessões dele são revogadas.
 6. **Etapa 36:** ranking de postos (mais barato, mais próximo e custo-benefício, com estratégias polimórficas) — ver `docs/backend/ranking-guide.md`.
 7. **Etapa 37:** avaliações (quatro critérios, nota geral calculada, intervalo de 7 dias, edição por 3 minutos, moderação pelo ADMIN) e favoritos — ver `docs/backend/review-guide.md`.
-8. Depois do MVP: recuperação de senha, login com Google/Apple, reenvio de verificação e limites de tentativas.
+8. **Etapa 38:** edição do nome, sessões do próprio usuário, busca de contas, papel ADMIN pelo SUPER_ADMIN e bloqueio de contas, tudo auditado — ver `docs/backend/account-guide.md`.
+9. Próximas: recuperação de senha (Etapa 39), login com Google/Apple, reenvio de verificação e limites de tentativas.
 1. **Concluída (29A):** emissão segura de tokens, integrada pelo PR #9.
 2. **Etapa atual (30):** adapter da outbox com claim por lease, concorrência (`FOR UPDATE SKIP LOCKED`), retry, recuperação de leases expirados e estados `PENDING`, `PROCESSING`, `COMPLETED`, `EXHAUSTED`.
 3. **Etapa 31:** acionamento do processamento e integração com um transporte de e-mail, com configuração por ambiente e proteção contra vazamento de tokens; evitar envio dentro da mesma transação do banco.
