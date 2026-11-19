@@ -1,6 +1,7 @@
 package br.com.fuelfinder.identity.adapter.config;
 
 import br.com.fuelfinder.identity.adapter.in.startup.SuperAdminProvisioningRunner;
+import br.com.fuelfinder.identity.adapter.out.email.SmtpPasswordResetEmailSender;
 import br.com.fuelfinder.identity.adapter.out.email.SmtpVerificationEmailSender;
 import br.com.fuelfinder.identity.adapter.security.SecureRandomVerificationTokenGenerator;
 import br.com.fuelfinder.identity.application.model.VerificationTokenDigest;
@@ -10,10 +11,13 @@ import br.com.fuelfinder.identity.application.port.in.GetUserProfileUseCase;
 import br.com.fuelfinder.identity.application.port.in.LoginUseCase;
 import br.com.fuelfinder.identity.application.port.in.ManageOwnAccountUseCase;
 import br.com.fuelfinder.identity.application.port.in.PrepareEmailVerificationUseCase;
+import br.com.fuelfinder.identity.application.port.in.PreparePasswordResetUseCase;
 import br.com.fuelfinder.identity.application.port.in.ProcessVerificationEmailOutboxUseCase;
 import br.com.fuelfinder.identity.application.port.in.ProvisionSuperAdminUseCase;
 import br.com.fuelfinder.identity.application.port.in.RefreshSessionUseCase;
 import br.com.fuelfinder.identity.application.port.in.RegisterLocalUserUseCase;
+import br.com.fuelfinder.identity.application.port.in.RequestPasswordResetUseCase;
+import br.com.fuelfinder.identity.application.port.in.ResetPasswordUseCase;
 import br.com.fuelfinder.identity.application.port.in.StationManagerAccountsUseCase;
 import br.com.fuelfinder.identity.application.port.out.*;
 import br.com.fuelfinder.identity.application.service.AccountAdministrationService;
@@ -24,11 +28,14 @@ import br.com.fuelfinder.identity.application.service.LogoutService;
 import br.com.fuelfinder.identity.application.service.OwnAccountService;
 import br.com.fuelfinder.identity.application.service.PasswordPolicy;
 import br.com.fuelfinder.identity.application.service.PrepareEmailVerificationService;
+import br.com.fuelfinder.identity.application.service.PreparePasswordResetService;
 import br.com.fuelfinder.identity.application.service.ProcessVerificationEmailOutboxService;
 import br.com.fuelfinder.identity.application.service.ProvisionSuperAdminService;
 import br.com.fuelfinder.identity.application.service.RefreshSessionService;
 import br.com.fuelfinder.identity.application.service.SessionTokenFactory;
 import br.com.fuelfinder.identity.application.service.RegisterLocalUserService;
+import br.com.fuelfinder.identity.application.service.RequestPasswordResetService;
+import br.com.fuelfinder.identity.application.service.ResetPasswordService;
 import br.com.fuelfinder.identity.application.service.StationManagerAccountsService;
 import br.com.fuelfinder.identity.application.port.in.VerifyEmailUseCase;
 import br.com.fuelfinder.identity.application.service.VerifyEmailService;
@@ -269,6 +276,90 @@ public class IdentityApplicationConfiguration {
                         userRepository,
                         accountDirectory,
                         sessionRepository,
+                        clock
+                ),
+                new TransactionTemplate(transactionManager)
+        );
+    }
+
+    @Bean
+    public PasswordResetEmailSender passwordResetEmailSender(
+            JavaMailSender mailSender,
+            @Value("${app.identity.verification-email.from}")
+            String from,
+            @Value("${app.identity.password-reset.link-base-url}")
+            String linkBaseUrl
+    ) {
+        return new SmtpPasswordResetEmailSender(mailSender, from, linkBaseUrl);
+    }
+
+    @Bean
+    public PreparePasswordResetUseCase preparePasswordResetUseCase(
+            UserRepository userRepository,
+            LocalCredentialRepository credentialRepository,
+            PasswordResetTokenRepository tokenRepository,
+            AccountDirectory accountDirectory,
+            VerificationTokenGenerator tokenGenerator,
+            VerificationTokenDigester tokenDigester,
+            PlatformTransactionManager transactionManager,
+            @Value("${app.identity.password-reset.token-ttl}")
+            Duration tokenTtl,
+            @Value("${app.identity.password-reset.min-interval}")
+            Duration minInterval,
+            Clock clock
+    ) {
+        return new TransactionalPreparePasswordResetUseCase(
+                new PreparePasswordResetService(
+                        userRepository,
+                        credentialRepository,
+                        tokenRepository,
+                        accountDirectory,
+                        tokenGenerator,
+                        tokenDigester,
+                        tokenTtl,
+                        minInterval,
+                        clock
+                ),
+                new TransactionTemplate(transactionManager)
+        );
+    }
+
+    // AutoCloseable: o Spring encerra a fila ao desligar.
+    @Bean
+    public RequestPasswordResetUseCase requestPasswordResetUseCase(
+            PreparePasswordResetUseCase preparation,
+            PasswordResetEmailSender sender
+    ) {
+        return new AsyncRequestPasswordResetUseCase(
+                new RequestPasswordResetService(preparation, sender),
+                2,
+                100
+        );
+    }
+
+    @Bean
+    public ResetPasswordUseCase resetPasswordUseCase(
+            PasswordPolicy passwordPolicy,
+            PasswordHasher passwordHasher,
+            VerificationTokenDigester tokenDigester,
+            PasswordResetTokenRepository tokenRepository,
+            UserRepository userRepository,
+            LocalCredentialRepository credentialRepository,
+            SessionRepository sessionRepository,
+            AccountDirectory accountDirectory,
+            PlatformTransactionManager transactionManager,
+            Clock clock
+    ) {
+        return new TransactionalResetPasswordUseCase(
+                new ResetPasswordService(
+                        passwordPolicy,
+                        passwordHasher,
+                        tokenDigester,
+                        tokenRepository,
+                        userRepository,
+                        credentialRepository,
+                        sessionRepository,
+                        accountDirectory,
                         clock
                 ),
                 new TransactionTemplate(transactionManager)

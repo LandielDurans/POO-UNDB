@@ -53,7 +53,9 @@ public class IdentitySecurityConfiguration {
             "/api/v1/auth/verify-email",
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
-            "/api/v1/auth/logout"
+            "/api/v1/auth/logout",
+            "/api/v1/auth/password-reset",
+            "/api/v1/auth/password-reset/confirm"
     };
 
     private static final String ADMIN_ROUTES = "/api/v1/admin/**";
