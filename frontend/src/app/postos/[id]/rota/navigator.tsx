@@ -28,6 +28,15 @@ const OFF_ROUTE_METERS = 50; // saiu da rota se ficar a mais de 50 m do traçado
 const OFF_ROUTE_READINGS = 2; // ...em duas leituras seguidas do GPS
 const MIN_RECALC_MS = 10_000; // e no mínimo 10 s entre um recálculo e outro
 const ARRIVED_METERS = 30;
+// A primeira rota depois que o backend sobe pode estourar o tempo (conexão fria com o GraphHopper).
+// Sem rota na tela, tenta de novo rápido algumas vezes antes de cair na espera de 30 s.
+const QUICK_RETRIES = 3;
+const QUICK_RETRY_MS = 3_000;
+// Partida usada quando o GPS não está disponível (centro de São Luís).
+const FALLBACK_ORIGIN: LatLng = { latitude: -2.5307, longitude: -44.3068 };
+// Simulação: anda pelo traçado, um passo por segundo, terminando em ~60 s.
+const SIM_STEP_MS = 1_000;
+const SIM_TOTAL_STEPS = 60;
 
 type Problem = { title: string; detail: string; retry: boolean };
 
@@ -41,7 +50,12 @@ export function Navigator({ stationId }: { stationId: string }) {
   const [voice, setVoice] = useState(true);
   const [showList, setShowList] = useState(false);
   const [arrived, setArrived] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [manualOrigin, setManualOrigin] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
+  const attempts = useRef(0);
+  const simRef = useRef(false);
   const lastCalc = useRef(0);
   const offRoute = useRef(0);
   const calculating = useRef(false);
@@ -57,6 +71,7 @@ export function Navigator({ stationId }: { stationId: string }) {
       if (calculating.current) return;
       calculating.current = true;
       lastCalc.current = Date.now();
+      attempts.current += 1;
       try {
         setRoute(await calculateRoute(stationId, origin));
         setProblem(null);
@@ -84,6 +99,7 @@ export function Navigator({ stationId }: { stationId: string }) {
     }
     const watch = navigator.geolocation.watchPosition(
       (pos) => {
+        if (simRef.current) return; // durante a simulação, quem move o carro é ela
         setGpsError(null);
         setPosition({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
       },
@@ -102,9 +118,54 @@ export function Navigator({ stationId }: { stationId: string }) {
   // Se falhou por instabilidade (503/504), tenta de novo depois de 30 s, como o backend pede (Retry-After).
   useEffect(() => {
     if (!position || route || calculating.current) return;
-    const canRetry = !problem || (problem.retry && Date.now() - lastCalc.current >= 30_000);
+    const wait = attempts.current <= QUICK_RETRIES ? QUICK_RETRY_MS : 30_000;
+    const canRetry = !problem || (problem.retry && Date.now() - lastCalc.current >= wait);
     if (canRetry) recalculate(position);
-  }, [position, route, problem, recalculate]);
+  }, [position, route, problem, recalculate, retryTick]);
+
+  // Sem rota e com falha temporária: agenda a próxima tentativa mesmo se o GPS não mudar de lugar.
+  useEffect(() => {
+    if (route || !problem?.retry) return;
+    const wait = attempts.current <= QUICK_RETRIES ? QUICK_RETRY_MS : 30_000;
+    const timer = setTimeout(() => setRetryTick((t) => t + 1), wait);
+    return () => clearTimeout(timer);
+  }, [route, problem]);
+
+  // Sem GPS: parte do centro de São Luís (bom para demonstrar no computador).
+  function startFromCityCenter() {
+    setManualOrigin(true);
+    setGpsError(null);
+    setPosition(FALLBACK_ORIGIN);
+  }
+
+  // Simulação: o "carro" anda pelo traçado da rota e o app dá as instruções como numa viagem real.
+  useEffect(() => {
+    simRef.current = simulating;
+    if (!simulating || !route) return;
+    const coords = route.geometry.coordinates;
+    const step = Math.max(1, Math.ceil(coords.length / SIM_TOTAL_STEPS));
+    let i = 0;
+    const timer = setInterval(() => {
+      i = Math.min(coords.length - 1, i + step);
+      const [longitude, latitude] = coords[i];
+      setPosition({ latitude, longitude });
+      if (i === coords.length - 1) {
+        clearInterval(timer);
+        setSimulating(false);
+      }
+    }, SIM_STEP_MS);
+    return () => clearInterval(timer);
+  }, [simulating, route]);
+
+  function startSimulation() {
+    if (!route) return;
+    const [longitude, latitude] = route.geometry.coordinates[0];
+    setArrived(false);
+    setFollow(true);
+    spoken.current = -1;
+    setPosition({ latitude, longitude });
+    setSimulating(true);
+  }
 
   // A cada leitura do GPS: em que trecho a pessoa está, se chegou, se saiu da rota.
   const progress = route && position ? nearestPoint(route.geometry.coordinates, position) : null;
@@ -120,7 +181,11 @@ export function Navigator({ stationId }: { stationId: string }) {
     if (!route || !position || !progress || arrived) return;
 
     const station = route.station.location;
-    if (distanceMeters(position, station) <= ARRIVED_METERS) {
+    // Chegou: perto do posto, ou no fim do traçado (a rota termina na rua mais próxima,
+    // que pode ficar algumas dezenas de metros do ponto cadastrado).
+    const lastIndex = route.geometry.coordinates.length - 1;
+    const atRouteEnd = progress.index >= lastIndex - 1 && progress.distance <= OFF_ROUTE_METERS;
+    if (distanceMeters(position, station) <= ARRIVED_METERS || atRouteEnd) {
       setArrived(true);
       return;
     }
@@ -158,7 +223,12 @@ export function Navigator({ stationId }: { stationId: string }) {
         {route ? (
           <RouteMap route={route} position={position} follow={follow} />
         ) : (
-          <Waiting gpsError={gpsError} problem={problem} stationId={stationId} />
+          <Waiting
+            gpsError={manualOrigin ? null : gpsError}
+            problem={problem}
+            stationId={stationId}
+            onFallback={startFromCityCenter}
+          />
         )}
 
         {/* Instrução atual, em cima do mapa */}
@@ -242,14 +312,17 @@ export function Navigator({ stationId }: { stationId: string }) {
             </ol>
           ) : null}
 
-          <div className="mt-4 grid grid-cols-2 gap-2 text-sm font-semibold">
-            <a href={route.externalLinks.waze} target="_blank" rel="noopener noreferrer" className="rounded-full py-3 text-center ring-1 ring-line">
-              Abrir no Waze
-            </a>
-            <a href={route.externalLinks.googleMaps} target="_blank" rel="noopener noreferrer" className="rounded-full py-3 text-center ring-1 ring-line">
-              Google Maps
-            </a>
-          </div>
+          {/* Navegação acontece aqui mesmo. A simulação percorre a rota para demonstrar sem sair dirigindo. */}
+          <button
+            type="button"
+            onClick={() => (simulating ? setSimulating(false) : startSimulation())}
+            aria-pressed={simulating}
+            className={`mt-4 h-12 w-full rounded-full text-sm font-semibold ${
+              simulating ? "bg-danger/10 text-danger" : "text-brand-strong ring-1 ring-line hover:bg-brand-soft"
+            }`}
+          >
+            {simulating ? "Parar simulação" : arrived ? "Simular de novo" : "Simular trajeto"}
+          </button>
         </div>
       ) : null}
     </div>
@@ -282,14 +355,34 @@ function MapButton({
   );
 }
 
-function Waiting({ gpsError, problem, stationId }: { gpsError: string | null; problem: Problem | null; stationId: string }) {
-  const message = gpsError ?? (problem ? `${problem.title}. ${problem.detail}` : null);
+function Waiting({
+  gpsError,
+  problem,
+  stationId,
+  onFallback,
+}: {
+  gpsError: string | null;
+  problem: Problem | null;
+  stationId: string;
+  onFallback: () => void;
+}) {
+  // Falha temporária (ex.: primeira rota estourou o tempo) segue no "calculando", com nova tentativa automática.
+  const message = gpsError ?? (problem && !problem.retry ? `${problem.title}. ${problem.detail}` : null);
   return (
     <div className="grid h-full place-items-center p-6 text-center">
       <div className="max-w-xs">
         {message ? (
           <>
             <p className="font-semibold text-ink">{message}</p>
+            {gpsError ? (
+              <button
+                type="button"
+                onClick={onFallback}
+                className="mt-4 h-12 w-full rounded-full bg-brand px-5 font-semibold text-on-brand"
+              >
+                Partir do centro de São Luís
+              </button>
+            ) : null}
             <Link href={`/postos/${stationId}`} className="mt-4 inline-block font-semibold text-brand-strong underline">
               Voltar pro posto
             </Link>
@@ -322,10 +415,10 @@ function problemFor(error: unknown): Problem {
       return { title: "Sua posição está fora do mapa", detail: "A rota só funciona no Maranhão por enquanto.", retry: false };
     case "DESTINATION_NOT_ROUTABLE":
     case "ROUTE_NOT_FOUND":
-      return { title: "Não achei caminho de carro", detail: "Tenta abrir no Waze ou no Google Maps.", retry: false };
+      return { title: "Não achei caminho de carro", detail: "Tente partir de outro ponto.", retry: false };
     case "ROUTING_UNAVAILABLE":
     case "ROUTING_TIMEOUT":
-      return { title: "Rota indisponível agora", detail: "Mantive a última rota. Tenta de novo em 30 s.", retry: true };
+      return { title: "Rota demorando", detail: "Mantive a última rota e já estou tentando de novo.", retry: true };
   }
   if (error.status === 0) return { title: "Sem conexão", detail: "Confere a internet ou se o backend tá rodando.", retry: true };
   return { title: "Não deu pra calcular a rota", detail: "Tenta de novo daqui a pouco.", retry: true };

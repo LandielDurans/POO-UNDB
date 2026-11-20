@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import { LogoMark, Wordmark } from "@/components/logo-mark";
 import { Spinner } from "@/components/ui/spinner";
+import { INTRO_MS } from "@/lib/intro-timing";
 
-// Tempo total na tela. Precisa bater com o fim da animação "intro-sair" em globals.css
-// (começa em 2000ms e dura 400ms).
-const DURACAO_MS = 2400;
+const DURACAO_MS = INTRO_MS;
 
 // Tela de abertura: a gota cai, quica de leve e o nome aparece. Depois a intro sai.
 // Roda completa toda vez que a home abre. Quem prefere menos movimento não vê

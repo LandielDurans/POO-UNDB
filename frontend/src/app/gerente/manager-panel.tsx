@@ -88,7 +88,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChange: () => Promise<unknown> }) {
-  const [value, setValue] = useState(fuel ? fuel.price.toFixed(3).replace(".", ",") : "");
+  const [value, setValue] = useState(fuel ? fuel.price.toFixed(2).replace(".", ",") : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -98,7 +98,7 @@ function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChan
   async function save(e: FormEvent, confirm = false) {
     e.preventDefault();
     const price = Number(value.replace(",", "."));
-    if (!value.trim() || Number.isNaN(price) || price <= 0 || price > 99.999) return setError("Preço entre R$ 0,001 e R$ 99,999.");
+    if (!value.trim() || Number.isNaN(price) || price <= 0 || price > 99.999) return setError("Preço entre R$ 0,01 e R$ 99,99.");
     setBusy(true);
     setError(null);
     setOk(null);
@@ -149,7 +149,7 @@ function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChan
       </div>
       <form onSubmit={(e) => save(e)} className="mt-3 flex flex-wrap items-end gap-3">
         <div className="min-w-[9rem] flex-1">
-          <Field id={`price-${type}`} label="Novo preço (R$/L)" inputMode="decimal" placeholder="5,899" value={value} onChange={(e) => setValue(e.target.value)} />
+          <Field id={`price-${type}`} label="Novo preço (R$/L)" inputMode="decimal" placeholder="6,19" value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
         <Button type="submit" loading={busy}>Publicar</Button>
       </form>

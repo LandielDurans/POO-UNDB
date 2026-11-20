@@ -8,12 +8,12 @@ export const fuelLabel: Record<FuelType, string> = {
   DIESEL_S10: "Diesel S10",
 };
 
-// Preço com 3 casas, igual ao da bomba (R$ 5,899).
+// Preço com 2 casas (R$ 6,19), mais fácil de ler. O backend guarda até 3 casas.
 const price = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
-  minimumFractionDigits: 3,
-  maximumFractionDigits: 3,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
 });
 
 export function formatPrice(value: number) {
