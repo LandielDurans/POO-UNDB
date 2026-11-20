@@ -179,6 +179,40 @@ public final class User {
         this.updatedAt = unblockedAt;
     }
 
+    /**
+     * Bloqueio pela administracao (2.5), com a regra de
+     * quem pode bloquear quem.
+     */
+    public void block(User actor, Instant blockedAt) {
+        requireModeratedBy(actor);
+        block(blockedAt);
+    }
+
+    public void unblock(User actor, Instant unblockedAt) {
+        requireModeratedBy(actor);
+        unblock(unblockedAt);
+    }
+
+    /**
+     * Quem pode bloquear ou desbloquear esta conta: um
+     * ADMIN ativo que nao seja o proprio dono. Conta
+     * ADMIN so pelo SUPER_ADMIN, e o SUPER_ADMIN por
+     * ninguem.
+     */
+    public boolean canBeModeratedBy(User actor) {
+        Objects.requireNonNull(actor, "Ator nao pode ser nulo.");
+
+        if (actor.id.equals(id)
+                || actor.status != UserStatus.ACTIVE
+                || !actor.roles.contains(UserRole.ADMIN)
+                || roles.contains(UserRole.SUPER_ADMIN)) {
+            return false;
+        }
+
+        return !roles.contains(UserRole.ADMIN)
+                || actor.roles.contains(UserRole.SUPER_ADMIN);
+    }
+
     public void delete(Instant deletedAt) {
         if (status == UserStatus.DELETED) {
             throw new IllegalStateException(
@@ -213,6 +247,13 @@ public final class User {
             );
         }
 
+        // Separacao de funcoes, como em canBecomeStationManager.
+        if (roles.contains(UserRole.STATION_MANAGER)) {
+            throw new IllegalStateException(
+                    "Gerente de posto nao pode ser ADMIN."
+            );
+        }
+
         Set<UserRole> updatedRoles = new HashSet<>(roles);
         updatedRoles.add(UserRole.ADMIN);
 
@@ -220,9 +261,12 @@ public final class User {
         this.updatedAt = changedAt;
     }
 
+    /**
+     * Vale tambem para conta bloqueada: retirar um
+     * privilegio nunca deve depender do status.
+     */
     public void revokeAdminRole(User actor, Instant changedAt) {
         requireActiveSuperAdmin(actor);
-        requireStatus(UserStatus.ACTIVE);
         requireNotSuperAdmin();
         validateChangeTime(changedAt);
 
@@ -297,6 +341,14 @@ public final class User {
                 !actor.roles.contains(UserRole.SUPER_ADMIN)) {
             throw new IllegalStateException(
                     "Operacao permitida apenas para SUPER_ADMIN ativo."
+            );
+        }
+    }
+
+    private void requireModeratedBy(User actor) {
+        if (!canBeModeratedBy(actor)) {
+            throw new IllegalStateException(
+                    "Ator nao pode bloquear ou desbloquear esta conta."
             );
         }
     }

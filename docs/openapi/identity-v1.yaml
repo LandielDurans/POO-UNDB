@@ -2,18 +2,22 @@ openapi: 3.1.0
 
 info:
   title: FuelFinder Identity API
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Local registration, email verification (with automatic
     verification email) and session authentication with
     JWT access tokens and single-use refresh tokens are
-    implemented. Resend verification remains planned.
+    implemented. Stage 38 adds profile editing, the user's
+    own sessions and account administration (ADMIN role,
+    blocking and audit). Resend verification remains planned.
 
 tags:
   - name: Authentication
     description: Registration, email verification and sessions
   - name: Users
     description: Authenticated user's account
+  - name: Accounts (admin)
+    description: Account search, ADMIN role and blocking (Stage 38)
 
 paths:
   /api/v1/auth/register:
@@ -176,6 +180,279 @@ paths:
                 $ref: '#/components/schemas/UserProfileResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Users]
+      summary: Change the authenticated user's name (audited)
+      operationId: updateCurrentUser
+      description: >
+        Spec 2.51. Only the name is editable for now; email
+        and roles are not. The same name as before is
+        accepted and not audited.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/users/me/sessions:
+    get:
+      tags: [Users]
+      summary: List my active sessions, most recently used first
+      operationId: listMySessions
+      description: >
+        Spec 2.4. No IP address or device data is stored.
+        current is true for the session of the token that
+        made the request.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/users/me/sessions/{sessionId}:
+    delete:
+      tags: [Users]
+      summary: End one of my sessions
+      operationId: revokeMySession
+      description: >
+        Ending the current session also invalidates the
+        token used for this request.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Session ended
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/users:
+    get:
+      tags: [Accounts (admin)]
+      summary: Search accounts by name or email, newest first
+      operationId: searchAccounts
+      description: ADMIN only. Deleted accounts are not listed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: Part of the name or email (case insensitive)
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING_VERIFICATION, ACTIVE, BLOCKED]
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [USER, STATION_MANAGER, ADMIN, SUPER_ADMIN]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of accounts (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountPageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/users/{id}:
+    get:
+      tags: [Accounts (admin)]
+      summary: Get one account
+      operationId: getAccount
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Account (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/users/{id}/admin-role:
+    put:
+      tags: [Accounts (admin)]
+      summary: Promote an account to ADMIN (SUPER_ADMIN only, audited)
+      operationId: grantAdminRole
+      description: >
+        Spec 2.2. Idempotent. The role reaches the account on
+        its next token refresh or login. Only active accounts
+        that are not station managers can be promoted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Account is ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AccountConflict'
+    delete:
+      tags: [Accounts (admin)]
+      summary: Remove the ADMIN role (SUPER_ADMIN only, audited)
+      operationId: revokeAdminRole
+      description: >
+        Idempotent. Every session of the account ends at once
+        (spec 2.4). Also works on a blocked account.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Account is no longer ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/users/{id}/block:
+    post:
+      tags: [Accounts (admin)]
+      summary: Block an account (audited)
+      operationId: blockAccount
+      description: >
+        Spec 2.5. Ends every session; new logins get
+        ACCOUNT_BLOCKED. An ADMIN blocks regular accounts and
+        station managers; only the SUPER_ADMIN blocks an
+        ADMIN. Nobody blocks their own account or the
+        SUPER_ADMIN.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockAccountRequest'
+      responses:
+        '200':
+          description: Account blocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AccountConflict'
+    delete:
+      tags: [Accounts (admin)]
+      summary: Unblock an account (audited)
+      operationId: unblockAccount
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Account active again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AccountConflict'
+
+  /api/v1/admin/users/{id}/events:
+    get:
+      tags: [Accounts (admin)]
+      summary: Audit trail of an account, newest first
+      operationId: getAccountAudit
+      description: >
+        Spec 2.54 and 2.55. Role changes, blocks and profile
+        name changes. Kept after the account is deleted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Audit entries (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountEventResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/auth/resend-verification:
     post:
@@ -210,6 +487,30 @@ components:
         Access token from login or refresh, valid for
         15 minutes. Claims: sub (user id), roles, sid
         (session id), iss, iat, exp.
+
+  parameters:
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
 
   schemas:
     RegisterRequest:
@@ -367,6 +668,120 @@ components:
           type: string
           enum: [ACTIVE]
 
+    UpdateProfileRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Maria Oliveira
+
+    SessionResponse:
+      type: object
+      required: [id, createdAt, lastRefreshedAt, expiresAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        lastRefreshedAt:
+          type: string
+          format: date-time
+          description: Last token renewal
+        expiresAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          description: True for the session of the token that made the request
+
+    AccountResponse:
+      type: object
+      required: [id, name, email, roles, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Maria Silva
+        email:
+          type: string
+          format: email
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [USER, STATION_MANAGER, ADMIN, SUPER_ADMIN]
+        status:
+          type: string
+          enum: [PENDING_VERIFICATION, ACTIVE, BLOCKED]
+        createdAt:
+          type: string
+          format: date-time
+
+    AccountPageResponse:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountResponse'
+        page:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+          format: int64
+
+    BlockAccountRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [ABUSIVE_BEHAVIOR, SPAM, FRAUD, SECURITY_RISK, OTHER]
+        note:
+          type: string
+          maxLength: 300
+          description: Required when reason is OTHER
+
+    AccountEventResponse:
+      type: object
+      required: [id, actorId, action, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+          description: Who made the change
+        action:
+          type: string
+          enum: [ADMIN_GRANTED, ADMIN_REVOKED, BLOCKED, UNBLOCKED, NAME_CHANGED]
+        reason:
+          type: [string, 'null']
+          enum: [ABUSIVE_BEHAVIOR, SPAM, FRAUD, SECURITY_RISK, OTHER, null]
+          description: Only for BLOCKED
+        note:
+          type: [string, 'null']
+        previousValue:
+          type: [string, 'null']
+          description: Only for NAME_CHANGED
+        newValue:
+          type: [string, 'null']
+          description: Only for NAME_CHANGED
+        occurredAt:
+          type: string
+          format: date-time
+
     Problem:
       type: object
       description: RFC 9457-style problem details
@@ -385,7 +800,9 @@ components:
             Stable error code for clients, e.g.
             INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED,
             ACCOUNT_BLOCKED, INVALID_REFRESH_TOKEN,
-            UNAUTHENTICATED, ACCESS_DENIED
+            UNAUTHENTICATED, ACCESS_DENIED, USER_NOT_FOUND,
+            ACCOUNT_ACTION_NOT_ALLOWED, INVALID_ACCOUNT_STATE,
+            SESSION_NOT_FOUND
       required:
         - title
         - status
@@ -403,6 +820,29 @@ components:
         Missing, invalid or expired credentials or tokens
         (codes INVALID_CREDENTIALS, INVALID_REFRESH_TOKEN
         or UNAUTHENTICATED)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    Forbidden:
+      description: >
+        Role not allowed for the route (ACCESS_DENIED) or for
+        this account (ACCOUNT_ACTION_NOT_ALLOWED)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    NotFound:
+      description: Unknown account (USER_NOT_FOUND) or session (SESSION_NOT_FOUND)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    AccountConflict:
+      description: Account is not in the required state (INVALID_ACCOUNT_STATE)
       content:
         application/problem+json:
           schema:

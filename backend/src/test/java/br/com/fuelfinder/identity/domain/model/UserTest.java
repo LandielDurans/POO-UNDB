@@ -384,4 +384,76 @@ class UserTest {
                 )
         );
     }
+
+    private User account(UserStatus status, UserRole... roles) {
+        Set<UserRole> all = new java.util.HashSet<>(Set.of(roles));
+        all.add(UserRole.USER);
+
+        return User.reconstitute(
+                UserId.newId(),
+                "Conta " + status,
+                Email.of("conta-" + UserId.newId().value() + "@example.com"),
+                all,
+                status,
+                NOW.minus(1, ChronoUnit.DAYS),
+                NOW
+        );
+    }
+
+    @Test
+    void shouldLetAdminsBlockOnlyAccountsBelowThem() {
+        User superAdmin = account(UserStatus.ACTIVE, UserRole.ADMIN, UserRole.SUPER_ADMIN);
+        User admin = account(UserStatus.ACTIVE, UserRole.ADMIN);
+        User otherAdmin = account(UserStatus.ACTIVE, UserRole.ADMIN);
+        User manager = account(UserStatus.ACTIVE, UserRole.STATION_MANAGER);
+        User user = account(UserStatus.ACTIVE);
+
+        assertTrue(user.canBeModeratedBy(admin));
+        assertTrue(manager.canBeModeratedBy(admin));
+        assertTrue(admin.canBeModeratedBy(superAdmin));
+
+        // ADMIN nao bloqueia ADMIN; ninguem bloqueia o SUPER_ADMIN
+        // nem a propria conta; usuario comum nao bloqueia ninguem.
+        assertFalse(otherAdmin.canBeModeratedBy(admin));
+        assertFalse(superAdmin.canBeModeratedBy(admin));
+        assertFalse(admin.canBeModeratedBy(admin));
+        assertFalse(user.canBeModeratedBy(account(UserStatus.ACTIVE)));
+        assertFalse(user.canBeModeratedBy(account(UserStatus.BLOCKED, UserRole.ADMIN)));
+    }
+
+    @Test
+    void shouldBlockAndUnblockByAdmin() {
+        User admin = account(UserStatus.ACTIVE, UserRole.ADMIN);
+        User user = account(UserStatus.ACTIVE);
+
+        user.block(admin, NOW.plusSeconds(1));
+        assertEquals(UserStatus.BLOCKED, user.getStatus());
+
+        user.unblock(admin, NOW.plusSeconds(2));
+        assertEquals(UserStatus.ACTIVE, user.getStatus());
+
+        User otherAdmin = account(UserStatus.ACTIVE, UserRole.ADMIN);
+        assertThrows(IllegalStateException.class, () -> otherAdmin.block(admin, NOW.plusSeconds(3)));
+        assertEquals(UserStatus.ACTIVE, otherAdmin.getStatus());
+    }
+
+    @Test
+    void shouldNotPromoteStationManagerToAdmin() {
+        User superAdmin = account(UserStatus.ACTIVE, UserRole.ADMIN, UserRole.SUPER_ADMIN);
+        User manager = account(UserStatus.ACTIVE, UserRole.STATION_MANAGER);
+
+        assertThrows(IllegalStateException.class, () -> manager.grantAdminRole(superAdmin, NOW));
+        assertFalse(manager.getRoles().contains(UserRole.ADMIN));
+    }
+
+    @Test
+    void shouldRevokeAdminRoleOfBlockedAccount() {
+        User superAdmin = account(UserStatus.ACTIVE, UserRole.ADMIN, UserRole.SUPER_ADMIN);
+        User blockedAdmin = account(UserStatus.BLOCKED, UserRole.ADMIN);
+
+        blockedAdmin.revokeAdminRole(superAdmin, NOW.plusSeconds(1));
+
+        assertEquals(Set.of(UserRole.USER), blockedAdmin.getRoles());
+        assertEquals(UserStatus.BLOCKED, blockedAdmin.getStatus());
+    }
 }

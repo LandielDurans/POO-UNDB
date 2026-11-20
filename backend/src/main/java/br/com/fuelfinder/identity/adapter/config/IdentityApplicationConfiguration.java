@@ -4,9 +4,11 @@ import br.com.fuelfinder.identity.adapter.in.startup.SuperAdminProvisioningRunne
 import br.com.fuelfinder.identity.adapter.out.email.SmtpVerificationEmailSender;
 import br.com.fuelfinder.identity.adapter.security.SecureRandomVerificationTokenGenerator;
 import br.com.fuelfinder.identity.application.model.VerificationTokenDigest;
+import br.com.fuelfinder.identity.application.port.in.AdministerAccountsUseCase;
 import br.com.fuelfinder.identity.application.port.in.DispatchVerificationEmailUseCase;
 import br.com.fuelfinder.identity.application.port.in.GetUserProfileUseCase;
 import br.com.fuelfinder.identity.application.port.in.LoginUseCase;
+import br.com.fuelfinder.identity.application.port.in.ManageOwnAccountUseCase;
 import br.com.fuelfinder.identity.application.port.in.PrepareEmailVerificationUseCase;
 import br.com.fuelfinder.identity.application.port.in.ProcessVerificationEmailOutboxUseCase;
 import br.com.fuelfinder.identity.application.port.in.ProvisionSuperAdminUseCase;
@@ -14,10 +16,12 @@ import br.com.fuelfinder.identity.application.port.in.RefreshSessionUseCase;
 import br.com.fuelfinder.identity.application.port.in.RegisterLocalUserUseCase;
 import br.com.fuelfinder.identity.application.port.in.StationManagerAccountsUseCase;
 import br.com.fuelfinder.identity.application.port.out.*;
+import br.com.fuelfinder.identity.application.service.AccountAdministrationService;
 import br.com.fuelfinder.identity.application.service.DispatchVerificationEmailService;
 import br.com.fuelfinder.identity.application.service.GetUserProfileService;
 import br.com.fuelfinder.identity.application.service.LoginService;
 import br.com.fuelfinder.identity.application.service.LogoutService;
+import br.com.fuelfinder.identity.application.service.OwnAccountService;
 import br.com.fuelfinder.identity.application.service.PasswordPolicy;
 import br.com.fuelfinder.identity.application.service.PrepareEmailVerificationService;
 import br.com.fuelfinder.identity.application.service.ProcessVerificationEmailOutboxService;
@@ -34,6 +38,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -225,6 +231,48 @@ public class IdentityApplicationConfiguration {
             UserRepository userRepository
     ) {
         return new GetUserProfileService(userRepository);
+    }
+
+    @Bean
+    public AdministerAccountsUseCase administerAccountsUseCase(
+            UserRepository userRepository,
+            AccountDirectory accountDirectory,
+            SessionRepository sessionRepository,
+            PlatformTransactionManager transactionManager,
+            Clock clock
+    ) {
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+
+        return new TransactionalAdministerAccountsUseCase(
+                new AccountAdministrationService(
+                        userRepository,
+                        accountDirectory,
+                        sessionRepository,
+                        clock
+                ),
+                new TransactionTemplate(transactionManager),
+                readOnly
+        );
+    }
+
+    @Bean
+    public ManageOwnAccountUseCase manageOwnAccountUseCase(
+            UserRepository userRepository,
+            AccountDirectory accountDirectory,
+            SessionRepository sessionRepository,
+            PlatformTransactionManager transactionManager,
+            Clock clock
+    ) {
+        return new TransactionalManageOwnAccountUseCase(
+                new OwnAccountService(
+                        userRepository,
+                        accountDirectory,
+                        sessionRepository,
+                        clock
+                ),
+                new TransactionTemplate(transactionManager)
+        );
     }
 
     @Bean
