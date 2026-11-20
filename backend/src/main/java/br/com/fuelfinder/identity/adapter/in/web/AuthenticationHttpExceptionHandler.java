@@ -3,6 +3,7 @@ package br.com.fuelfinder.identity.adapter.in.web;
 import br.com.fuelfinder.identity.application.exception.AccountBlockedException;
 import br.com.fuelfinder.identity.application.exception.AccountNotVerifiedException;
 import br.com.fuelfinder.identity.application.exception.InvalidCredentialsException;
+import br.com.fuelfinder.identity.application.exception.InvalidPasswordResetTokenException;
 import br.com.fuelfinder.identity.application.exception.InvalidRefreshTokenException;
 
 import org.springframework.http.HttpStatus;
@@ -66,6 +67,18 @@ public class AuthenticationHttpExceptionHandler {
                 "Sessao invalida",
                 exception.getMessage(),
                 "INVALID_REFRESH_TOKEN"
+        );
+    }
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidResetToken(
+            InvalidPasswordResetTokenException exception
+    ) {
+        return problem(
+                HttpStatus.BAD_REQUEST,
+                "Link de redefinicao invalido",
+                exception.getMessage(),
+                "INVALID_PASSWORD_RESET_TOKEN"
         );
     }
 

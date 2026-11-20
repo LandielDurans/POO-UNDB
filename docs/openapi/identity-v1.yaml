@@ -2,14 +2,15 @@ openapi: 3.1.0
 
 info:
   title: FuelFinder Identity API
-  version: 0.3.0
+  version: 0.4.0
   description: >
     Local registration, email verification (with automatic
     verification email) and session authentication with
     JWT access tokens and single-use refresh tokens are
     implemented. Stage 38 adds profile editing, the user's
     own sessions and account administration (ADMIN role,
-    blocking and audit). Resend verification remains planned.
+    blocking and audit). Stage 39 adds password recovery by
+    email. Resend verification remains planned.
 
 tags:
   - name: Authentication
@@ -148,6 +149,53 @@ paths:
       responses:
         '204':
           description: Session ended (also for unknown tokens)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/auth/password-reset:
+    post:
+      tags: [Authentication]
+      summary: Request a password reset link by email
+      operationId: requestPasswordReset
+      description: >
+        Spec 2.3. Always returns 202, whether or not the email
+        has an account, and the work runs in the background so
+        the response time does not reveal it either. An active
+        account with a password gets a single-use link
+        (PASSWORD_RESET_LINK_BASE_URL?token=...) valid for 30
+        minutes, at most one email every 2 minutes. A new link
+        replaces the previous one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '202':
+          description: Request accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/auth/password-reset/confirm:
+    post:
+      tags: [Authentication]
+      summary: Set a new password with the token from the email
+      operationId: confirmPasswordReset
+      description: >
+        Ends every session of the account. A password outside
+        the policy (8 to 128 characters) returns 400 and does
+        not use up the link. Unknown, expired, used or replaced
+        tokens return INVALID_PASSWORD_RESET_TOKEN.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmation'
+      responses:
+        '204':
+          description: Password changed; log in again
         '400':
           $ref: '#/components/responses/BadRequest'
 
@@ -668,6 +716,30 @@ components:
           type: string
           enum: [ACTIVE]
 
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+
+    PasswordResetConfirmation:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          maxLength: 512
+          writeOnly: true
+          description: Token from the link in the email
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+
     UpdateProfileRequest:
       type: object
       required: [name]
@@ -765,7 +837,7 @@ components:
           description: Who made the change
         action:
           type: string
-          enum: [ADMIN_GRANTED, ADMIN_REVOKED, BLOCKED, UNBLOCKED, NAME_CHANGED]
+          enum: [ADMIN_GRANTED, ADMIN_REVOKED, BLOCKED, UNBLOCKED, NAME_CHANGED, PASSWORD_RESET]
         reason:
           type: [string, 'null']
           enum: [ABUSIVE_BEHAVIOR, SPAM, FRAUD, SECURITY_RISK, OTHER, null]
@@ -802,7 +874,7 @@ components:
             ACCOUNT_BLOCKED, INVALID_REFRESH_TOKEN,
             UNAUTHENTICATED, ACCESS_DENIED, USER_NOT_FOUND,
             ACCOUNT_ACTION_NOT_ALLOWED, INVALID_ACCOUNT_STATE,
-            SESSION_NOT_FOUND
+            SESSION_NOT_FOUND, INVALID_PASSWORD_RESET_TOKEN
       required:
         - title
         - status

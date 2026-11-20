@@ -27,7 +27,8 @@ public record AccountEvent(
         ADMIN_REVOKED,
         BLOCKED,
         UNBLOCKED,
-        NAME_CHANGED
+        NAME_CHANGED,
+        PASSWORD_RESET
     }
 
     public AccountEvent {

@@ -1,9 +1,11 @@
-# FuelFinder — Guia de contas: perfil, sessões e administração
+# FuelFinder — Guia de contas: perfil, sessões, administração e recuperação de senha
 
-> **Status:** desenvolvimento · **Referência:** branch `feat/account-administration` (Etapa 38) · **Atualizado em:** 19/11/2026  
-> **Contrato HTTP:** `docs/openapi/identity-v1.yaml` · **Migração:** `V8__create_identity_account_events.sql`
+> **Status:** desenvolvimento · **Referência:** branches `feat/account-administration` (Etapa 38) e `feat/password-recovery` (Etapa 39) · **Atualizado em:** 19/11/2026  
+> **Contrato HTTP:** `docs/openapi/identity-v1.yaml` · **Migrações:** `V8__create_identity_account_events.sql`, `V9__create_password_reset_tokens.sql`
 
 A Etapa 38 completa o módulo `identity`. O usuário edita o próprio nome e cuida das próprias sessões. A administração encontra contas, promove ou rebaixa ADMIN e bloqueia ou desbloqueia contas. Toda alteração fica registrada na auditoria.
+
+A Etapa 39 acrescenta a recuperação de senha por e-mail (seção 8).
 
 ## 1. Rotas
 
@@ -157,3 +159,86 @@ As CHECKs do banco repetem as regras: só `BLOCKED` tem motivo, `OTHER` exige ob
   - ADMIN não bloqueia outro ADMIN, e usuário comum não entra nas rotas;
   - troca de nome auditada;
   - lista de sessões com `current`, encerramento de uma só e `404` para sessão alheia.
+
+## 8. Recuperação de senha (Etapa 39, spec 2.3)
+
+### 8.1 Rotas
+
+As duas são públicas.
+
+| Rota | O quê |
+| --- | --- |
+| `POST /api/v1/auth/password-reset` | Pede o link por e-mail. Corpo: `{ "email": "..." }` |
+| `POST /api/v1/auth/password-reset/confirm` | Define a nova senha. Corpo: `{ "token": "...", "newPassword": "..." }` |
+
+### 8.2 Fluxo
+
+1. A tela "Esqueci minha senha" do frontend envia o e-mail para `POST /api/v1/auth/password-reset`.
+2. A resposta é sempre `202`, com ou sem conta para aquele e-mail. Assim a rota não revela quem tem cadastro (enumeração de contas).
+3. Em segundo plano, se o e-mail for de uma conta `ACTIVE` com senha, o backend envia um e-mail com o link `<PASSWORD_RESET_LINK_BASE_URL>?token=<token>`.
+4. A página do frontend lê o `token` da URL e envia `token` e `newPassword` para `POST /api/v1/auth/password-reset/confirm`.
+5. Resposta `204`: a senha mudou, todas as sessões da conta foram encerradas e o usuário entra de novo com a senha nova.
+
+Em dev o e-mail não sai da máquina: ele aparece no Mailpit, em `http://localhost:8025`.
+
+### 8.3 Regras
+
+- **Validade:** 30 minutos, uso único.
+- **Um link por vez:** pedir de novo revoga o link anterior.
+- **Intervalo mínimo:** no máximo um e-mail a cada 2 minutos por conta. Um pedido dentro do intervalo também recebe `202`, mas não gera e-mail. Isso evita encher a caixa de alguém.
+- **Quem recebe:** só conta `ACTIVE` com senha local. Conta pendente precisa verificar o e-mail antes; conta bloqueada não recupera o acesso por aqui, nem com um link emitido antes do bloqueio.
+- **Senha fraca** (fora de 8 a 128 caracteres): `400`, e o link continua valendo.
+- **Token desconhecido, expirado, já usado ou substituído:** `400 INVALID_PASSWORD_RESET_TOKEN`, com a mesma mensagem em todos os casos.
+- **Sessões:** a troca encerra todas. Quem tinha roubado uma sessão perde o acesso junto com a senha antiga.
+- **Auditoria:** a troca entra em `identity_account_events` como `PASSWORD_RESET`.
+
+### 8.4 Segurança e decisões
+
+- **Só o SHA-256 do token** fica no banco, como na verificação de e-mail. O token bruto existe apenas no e-mail.
+- **Segundo plano:** o pedido roda numa fila própria (`AsyncRequestPasswordResetUseCase`). A resposta sai na hora, com o mesmo tempo para e-mail com ou sem conta, e uma falha do SMTP não vira erro para o cliente.
+  - A fila tem 2 threads e até 100 pedidos. Cheia, o pedido é descartado e registrado no log, sem o e-mail.
+  - Um pedido ainda na fila se perde se a aplicação parar. Basta pedir de novo; por isso não foi usada a outbox durável da verificação.
+- **Transações:** emitir o token (com a trava da conta e o intervalo mínimo) é uma transação, e o envio acontece depois dela, fora. A troca de senha é uma transação: consumir o token, gravar a senha, revogar os links pendentes e as sessões e auditar. Se algo falhar, nada vale e o link continua válido.
+- **Consumo atômico:** o token é consumido por um único `UPDATE ... RETURNING`. Dois envios simultâneos do mesmo link não trocam a senha duas vezes.
+- **Ainda não há limite por IP.** O intervalo por conta protege a caixa de e-mail do usuário; um limite de requisições por IP fica para quando houver essa infraestrutura.
+
+### 8.5 Configuração
+
+| Propriedade | Variável | Padrão |
+| --- | --- | --- |
+| `app.identity.password-reset.link-base-url` | `PASSWORD_RESET_LINK_BASE_URL` | `http://localhost:3000/redefinir-senha` |
+| `app.identity.password-reset.token-ttl` | — | `PT30M` |
+| `app.identity.password-reset.min-interval` | — | `PT2M` |
+
+O remetente é o mesmo do e-mail de verificação (`MAIL_FROM`). Em produção, use SMTP com TLS e um link com HTTPS.
+
+**Para o frontend:** a página `/redefinir-senha` ainda não existe. Ela precisa ler o `token` da URL e chamar a rota de confirmação.
+
+### 8.6 Organização
+
+| Camada | Classe | Papel |
+| --- | --- | --- |
+| Aplicação | `PreparePasswordResetService` | Confere a conta e o intervalo e emite o token |
+| Aplicação | `RequestPasswordResetService` | Prepara e depois envia o e-mail |
+| Aplicação | `ResetPasswordService` | Valida a senha, consome o token, grava a senha, encerra as sessões e audita |
+| Adapter | `PasswordResetTokenPersistenceAdapter` | JDBC em `identity_password_reset_tokens` |
+| Adapter | `SmtpPasswordResetEmailSender` | O e-mail em texto, com o link e a validade em horário de Brasília |
+| Config | `AsyncRequestPasswordResetUseCase` | A fila em segundo plano |
+| Config | `TransactionalPreparePasswordResetUseCase`, `TransactionalResetPasswordUseCase` | As transações |
+| Web | `AuthPasswordResetController` | As duas rotas |
+
+### 8.7 Testes
+
+```bash
+./mvnw -Dtest='PasswordResetServicesTest,PasswordResetFlowIntegrationTest' test
+```
+
+- **`PasswordResetServicesTest`:** token de 30 minutos só para conta ativa com senha, o intervalo de 2 minutos no limite exato, troca com sessões encerradas e auditoria, senha fraca sem consumir o token, token desconhecido e conta bloqueada.
+- **`PasswordResetFlowIntegrationTest`** (PostgreSQL e Mailpit reais):
+  - pedido, e-mail, link e nova senha;
+  - só o digest no banco;
+  - sessão antiga com `401` e só a senha nova entrando;
+  - link de uso único;
+  - mesma resposta para e-mail sem conta, e sem segundo e-mail dentro de 2 minutos;
+  - link substituído por um pedido novo;
+  - conta bloqueada sem recuperar o acesso, com o link intacto.
