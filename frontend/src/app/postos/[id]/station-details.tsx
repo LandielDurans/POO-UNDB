@@ -71,8 +71,6 @@ export function StationDetails({ id }: { id: string }) {
   }
 
   const { station } = state;
-  const { latitude, longitude } = station.location;
-  const destination = `${latitude},${longitude}`;
 
   return (
     <article>
@@ -123,28 +121,10 @@ export function StationDetails({ id }: { id: string }) {
         </div>
       </dl>
 
-      {/* Rota dentro do app (precisa de login). Waze e Maps ficam como alternativa. */}
+      {/* Navegação curva a curva dentro do próprio app (mapa, GPS e voz). Precisa de login. */}
       <Link href={`/postos/${station.id}/rota`} className={`${primaryButton} mt-6 w-full`}>
         Ir até lá
       </Link>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <a
-          href={`https://waze.com/ul?ll=${encodeURIComponent(destination)}&navigate=yes`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-12 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Abrir no Waze
-        </a>
-        <a
-          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-12 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Google Maps
-        </a>
-      </div>
 
       <StationReviews stationId={station.id} />
     </article>
