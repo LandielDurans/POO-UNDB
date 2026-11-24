@@ -61,7 +61,7 @@ export function authPostJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 // Rota protegida com qualquer método; body opcional vai como JSON.
-export function authJson<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+export function authJson<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   return authRequest<T>(path, {
     method,
     ...(body === undefined
