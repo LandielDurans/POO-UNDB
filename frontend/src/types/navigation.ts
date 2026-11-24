@@ -46,11 +46,17 @@ export interface RouteResponse {
   // GeoJSON: [longitude, latitude]
   geometry: { type: "LineString"; coordinates: [number, number][] };
   instructions: Instruction[];
-  externalLinks: { googleMaps: string; waze: string };
+  externalLinks: ExternalLinks;
   attribution: { copyrights: string[]; url: string };
 }
 
 export interface LatLng {
   latitude: number;
   longitude: number;
+}
+
+// ExternalNavigationLinks do backend (também vem no erro ROUTE_CALCULATION como fallback).
+export interface ExternalLinks {
+  googleMaps: string;
+  waze: string;
 }

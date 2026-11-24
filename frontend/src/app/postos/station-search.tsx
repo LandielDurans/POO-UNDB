@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LocateFixed } from "lucide-react";
 import { CardPrices } from "@/components/card-prices";
+import { NearbyStations } from "@/components/nearby-stations";
 import { StationCover } from "@/components/station-cover";
 import { StationStatus } from "@/components/station-status";
 import { AIVoiceInput } from "@/components/ui/ai-voice-input";
@@ -38,6 +40,8 @@ export function StationSearch() {
     (TYPES.find((t) => t.value === searchParams.get("tipo"))?.value ?? "posto") as StationType,
   );
   const [debounced, setDebounced] = useState(query);
+  // "Perto de mim": troca a busca por texto pela lista por distância (GET /stations/nearby).
+  const [near, setNear] = useState(false);
   const [stations, setStations] = useState<Station[]>([]);
   const [similar, setSimilar] = useState(false);
   const [total, setTotal] = useState(0);
@@ -138,6 +142,14 @@ export function StationSearch() {
             {t.label}
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={near}
+          onClick={() => setNear((n) => !n)}
+          className="ml-auto flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold text-brand-strong ring-1 ring-line transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-ink aria-pressed:text-canvas aria-pressed:ring-ink"
+        >
+          <LocateFixed className="h-4 w-4" aria-hidden="true" /> Perto de mim
+        </button>
       </div>
 
       <label htmlFor="busca" className="sr-only">
@@ -156,7 +168,10 @@ export function StationSearch() {
           id="busca"
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setNear(false);
+          }}
           placeholder="Ex.: Litorânea, São Luís, Ipiranga"
           maxLength={100}
           autoComplete="off"
@@ -190,6 +205,8 @@ export function StationSearch() {
       <div className="mt-6" aria-live="polite">
         {type !== "posto" ? (
           <ComingSoon type={type} />
+        ) : near ? (
+          <NearbyStations refreshKey={refreshKey} />
         ) : loading ? (
           <ListSkeleton />
         ) : error ? (

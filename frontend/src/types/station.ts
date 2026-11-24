@@ -58,3 +58,21 @@ export interface StationPage {
   size: number;
   total: number;
 }
+
+// AuditEventResponse (GET /api/v1/manager/station/audit).
+export type StationAuditAction =
+  | "CREATED"
+  | "UPDATED"
+  | "TEMPORARILY_CLOSED"
+  | "REOPENED"
+  | "INACTIVATED"
+  | "MANAGER_ASSIGNED"
+  | "MANAGER_REPLACED"
+  | "MANAGER_REMOVED";
+
+export interface StationAuditEvent {
+  action: StationAuditAction;
+  actorId: string;
+  details: string | null;
+  occurredAt: string;
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Crosshair, List, Volume2, VolumeX } from "lucide-react";
+import { ExternalNavLinks } from "@/components/external-nav-links";
 import { ManeuverIcon } from "@/components/maneuver-icon";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
@@ -14,9 +15,10 @@ import {
   formatDistance,
   formatDuration,
   nearestPoint,
+  SAO_LUIS_CENTER,
 } from "@/lib/navigation";
 import { getSession } from "@/lib/session";
-import type { LatLng, RouteResponse } from "@/types/navigation";
+import type { ExternalLinks, LatLng, RouteResponse } from "@/types/navigation";
 
 const RouteMap = dynamic(() => import("@/components/route-map"), {
   ssr: false,
@@ -33,13 +35,14 @@ const ARRIVED_METERS = 30;
 const QUICK_RETRIES = 3;
 const QUICK_RETRY_MS = 3_000;
 // Partida usada quando o GPS não está disponível (centro de São Luís).
-const FALLBACK_ORIGIN: LatLng = { latitude: -2.5307, longitude: -44.3068 };
+const FALLBACK_ORIGIN: LatLng = SAO_LUIS_CENTER;
 // Simulação: anda pelo traçado, um passo por segundo, terminando em ~60 s.
 const SIM_STEP_MS = 1_000;
 const SIM_TOTAL_STEPS = 60;
 
 // fallback: o problema é a posição de partida (ex.: PC com localização pelo IP, fora do Maranhão)
-type Problem = { title: string; detail: string; retry: boolean; fallback?: boolean };
+// links: Google Maps/Waze que o backend manda quando não consegue calcular a rota.
+type Problem = { title: string; detail: string; retry: boolean; fallback?: boolean; links?: ExternalLinks };
 // Rota maior que isso a partir do GPS provavelmente é localização errada (comum em computador).
 const SUSPICIOUS_ROUTE_METERS = 80_000;
 
@@ -342,6 +345,7 @@ export function Navigator({ stationId }: { stationId: string }) {
           >
             {simulating ? "Parar simulação" : arrived ? "Simular de novo" : "Simular trajeto"}
           </button>
+          <ExternalNavLinks links={route.externalLinks} className="mt-3" />
         </div>
       ) : null}
     </div>
@@ -402,6 +406,7 @@ function Waiting({
                 Partir do centro de São Luís
               </button>
             ) : null}
+            <ExternalNavLinks links={problem?.links} className="mt-4" />
             <Link href={`/postos/${stationId}`} className="mt-4 inline-block font-semibold text-brand-strong underline">
               Voltar pro posto
             </Link>
@@ -427,6 +432,11 @@ function speak(text: string) {
 
 function problemFor(error: unknown): Problem {
   if (!(error instanceof ApiError)) return { title: "Erro inesperado", detail: "Tenta de novo.", retry: true };
+  const links = (error.problem as { externalLinks?: ExternalLinks } | undefined)?.externalLinks;
+  return { ...problemBase(error), ...(links ? { links } : {}) };
+}
+
+function problemBase(error: ApiError): Problem {
   switch (error.code) {
     case "STATION_NOT_FOUND":
       return { title: "Posto não encontrado", detail: "Ele pode ter saído do ar.", retry: false };
