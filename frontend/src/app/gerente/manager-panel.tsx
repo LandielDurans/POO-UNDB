@@ -15,6 +15,7 @@ import {
   getFuelAudit,
   getMyFuels,
   getMyStation,
+  getStationAudit,
   managerErrorMessage,
   markAvailable,
   markUnavailable,
@@ -23,7 +24,7 @@ import {
   reopenMyStation,
 } from "@/lib/manager-api";
 import { FUEL_TYPES, type Fuel, type FuelAuditEvent, type FuelType, type OperationalReason } from "@/types/fuel";
-import type { Station } from "@/types/station";
+import type { Station, StationAuditEvent } from "@/types/station";
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? managerErrorMessage(e.code, e.status) : "Erro inesperado.");
 const selectCls =
@@ -74,6 +75,7 @@ export function ManagerPanel() {
 
       <ClosureSection station={station} onChange={setStation} />
       <AuditSection key={fuels.map((f) => f.price + String(f.available)).join()} />
+      <StationAuditSection key={station.operatingStatus} />
     </div>
   );
 }
@@ -94,24 +96,31 @@ function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChan
   const [ok, setOk] = useState<string | null>(null);
   const [outlier, setOutlier] = useState<string | null>(null);
   const [reason, setReason] = useState<OperationalReason>("TEMPORARY_SHORTAGE");
+  const [note, setNote] = useState("");
+  // Justificativa pedida quando a API responde PRICE_OUT_OF_RANGE (422).
+  const [justification, setJustification] = useState<OperationalReason | "">("");
+  const [justNote, setJustNote] = useState("");
 
   async function save(e: FormEvent, confirm = false) {
     e.preventDefault();
     const price = Number(value.replace(",", "."));
     if (!value.trim() || Number.isNaN(price) || price <= 0 || price > 99.999) return setError("Preço entre R$ 0,01 e R$ 99,99.");
+    if (confirm && justification === "OTHER" && !justNote.trim()) return setError("Descreva a justificativa.");
     setBusy(true);
     setError(null);
     setOk(null);
     try {
-      await publishPrice(type, price, confirm);
+      await publishPrice(type, price, confirm, confirm && justification ? justification : undefined, confirm ? justNote.trim() || undefined : undefined);
       setOutlier(null);
+      setJustification("");
+      setJustNote("");
       setOk("Preço publicado.");
       await onChange();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 422) {
+      if (err instanceof ApiError && err.code === "PRICE_OUT_OF_RANGE") {
         const p = err.problem as unknown as { reference?: number; deviationPercent?: number };
         setOutlier(
-          `Esse preço está ${Math.abs(p.deviationPercent ?? 0).toFixed(0)}% ${(p.deviationPercent ?? 0) > 0 ? "acima" : "abaixo"} da referência (${p.reference ? formatPrice(p.reference) : "—"}). Confirma mesmo assim?`,
+          `Esse preço está ${Math.abs(p.deviationPercent ?? 0).toFixed(0)}% ${(p.deviationPercent ?? 0) > 0 ? "acima" : "abaixo"} da referência (${p.reference ? formatPrice(p.reference) : "—"}). Para publicar, informe a justificativa.`,
         );
       } else setError(errMsg(err));
     }
@@ -120,10 +129,11 @@ function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChan
 
   async function toggle() {
     if (!fuel) return;
+    if (fuel.available && reason === "OTHER" && !note.trim()) return setError("Descreva o motivo da falta.");
     setBusy(true);
     setError(null);
     try {
-      if (fuel.available) await markUnavailable(type, reason);
+      if (fuel.available) await markUnavailable(type, reason, note.trim() || undefined);
       else await markAvailable(type);
       await onChange();
     } catch (err) {
@@ -154,11 +164,30 @@ function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChan
         <Button type="submit" loading={busy}>Publicar</Button>
       </form>
       {outlier ? (
-        <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-lane/25 p-3 text-sm text-ink">
-          {outlier}
+        <div role="dialog" aria-label="Justificar preço fora da faixa" className="mt-3 flex flex-col gap-3 rounded-2xl bg-lane/25 p-4 text-sm text-ink">
+          <p className="font-semibold">Preço fora do padrão</p>
+          <p>{outlier}</p>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold">Justificativa</span>
+            <select
+              className={`${selectCls} h-11 text-sm`}
+              value={justification}
+              onChange={(e) => setJustification(e.target.value as OperationalReason | "")}
+            >
+              <option value="">Sem motivo operacional (só confirmar)</option>
+              {(Object.keys(operationalLabel) as OperationalReason[]).map((k) => <option key={k} value={k}>{operationalLabel[k]}</option>)}
+            </select>
+          </label>
+          <Field
+            id={`just-${type}`}
+            label={justification === "OTHER" ? "Descreva o motivo" : "Observação (opcional)"}
+            maxLength={300}
+            value={justNote}
+            onChange={(e) => setJustNote(e.target.value)}
+          />
           <div className="flex gap-2">
-            <button type="button" onClick={(e) => save(e as unknown as FormEvent, true)} className="rounded-full bg-ink px-4 py-2 font-semibold text-canvas">Confirmar</button>
-            <button type="button" onClick={() => setOutlier(null)} className="rounded-full px-4 py-2 font-semibold text-ink ring-1 ring-line">Cancelar</button>
+            <button type="button" disabled={busy} onClick={(e) => save(e as unknown as FormEvent, true)} className="rounded-full bg-ink px-4 py-2 font-semibold text-canvas disabled:opacity-60">Publicar mesmo assim</button>
+            <button type="button" onClick={() => { setOutlier(null); setJustification(""); setJustNote(""); }} className="rounded-full px-4 py-2 font-semibold text-ink ring-1 ring-line">Cancelar</button>
           </div>
         </div>
       ) : null}
@@ -166,8 +195,18 @@ function FuelRow({ type, fuel, onChange }: { type: FuelType; fuel?: Fuel; onChan
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {fuel.available ? (
             <select aria-label="Motivo da falta" className={`${selectCls} h-10 text-sm`} value={reason} onChange={(e) => setReason(e.target.value as OperationalReason)}>
-              {(Object.keys(operationalLabel) as OperationalReason[]).filter((k) => k !== "OTHER").map((k) => <option key={k} value={k}>{operationalLabel[k]}</option>)}
+              {(Object.keys(operationalLabel) as OperationalReason[]).map((k) => <option key={k} value={k}>{operationalLabel[k]}</option>)}
             </select>
+          ) : null}
+          {fuel.available && reason === "OTHER" ? (
+            <input
+              aria-label="Descreva o motivo da falta"
+              placeholder="Descreva o motivo"
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className={`${selectCls} h-10 flex-1 text-sm`}
+            />
           ) : null}
           <button type="button" onClick={toggle} disabled={busy} className="h-10 rounded-full px-4 text-sm font-semibold text-brand-strong ring-1 ring-line hover:bg-brand-soft disabled:opacity-60">
             {fuel.available ? "Marcar em falta" : "Voltou a ter"}
@@ -239,6 +278,44 @@ function AuditSection() {
           {events.map((ev, i) => (
             <li key={i} className="py-3 text-sm">
               <p className="font-semibold text-ink">{fuelLabel[ev.fuel]} · {auditLabel[ev.action]}</p>
+              <p className="text-muted">{new Date(ev.occurredAt).toLocaleString("pt-BR")}{ev.details ? ` · ${ev.details}` : ""}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+const stationAuditLabel: Record<StationAuditEvent["action"], string> = {
+  CREATED: "Posto cadastrado",
+  UPDATED: "Dados do posto alterados",
+  TEMPORARILY_CLOSED: "Fechado temporariamente",
+  REOPENED: "Reaberto",
+  INACTIVATED: "Posto inativado",
+  MANAGER_ASSIGNED: "Gerente vinculado",
+  MANAGER_REPLACED: "Gerente substituído",
+  MANAGER_REMOVED: "Gerente desligado",
+};
+
+// Trilha de auditoria do posto (AuditEventResponse): cadastro, fechamentos e troca de gerente.
+function StationAuditSection() {
+  const [events, setEvents] = useState<StationAuditEvent[] | null>(null);
+  useEffect(() => {
+    getStationAudit().then(setEvents).catch(() => setEvents([]));
+  }, []);
+
+  return (
+    <Section title="Histórico do posto">
+      {events === null ? (
+        <div className="flex items-center gap-3 text-muted"><Spinner className="h-5 w-5" /> Carregando...</div>
+      ) : events.length === 0 ? (
+        <p className="text-muted">Nenhum registro ainda.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {events.map((ev, i) => (
+            <li key={i} className="py-3 text-sm">
+              <p className="font-semibold text-ink">{stationAuditLabel[ev.action] ?? ev.action}</p>
               <p className="text-muted">{new Date(ev.occurredAt).toLocaleString("pt-BR")}{ev.details ? ` · ${ev.details}` : ""}</p>
             </li>
           ))}

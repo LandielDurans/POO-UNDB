@@ -42,3 +42,11 @@ export function formatDuration(seconds: number) {
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+// Centro de São Luís: partida quando o GPS falha ou aponta para fora do Maranhão.
+export const SAO_LUIS_CENTER: LatLng = { latitude: -2.5307, longitude: -44.3068 };
+
+// Caixa aproximada do Maranhão. No computador, a localização pelo IP costuma cair fora dela.
+export function insideMaranhao({ latitude, longitude }: LatLng) {
+  return latitude > -10.3 && latitude < -1 && longitude > -48.8 && longitude < -41.7;
+}
