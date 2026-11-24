@@ -69,6 +69,12 @@ export function LoginForm() {
         onChange={(e) => setPassword(e.target.value)}
         error={passwordError}
       />
+      <Link
+        href="/esqueci-senha"
+        className="-mt-1 self-end text-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
+      >
+        Esqueci minha senha
+      </Link>
 
       <Button type="submit" loading={loading} className="mt-2">
         Entrar

@@ -29,8 +29,9 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     throw new ApiError(response.status, problem);
   }
 
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  // Respostas sem corpo (204, e 202 do pedido de nova senha) devolvem undefined.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
