@@ -38,7 +38,10 @@ const FALLBACK_ORIGIN: LatLng = { latitude: -2.5307, longitude: -44.3068 };
 const SIM_STEP_MS = 1_000;
 const SIM_TOTAL_STEPS = 60;
 
-type Problem = { title: string; detail: string; retry: boolean };
+// fallback: o problema é a posição de partida (ex.: PC com localização pelo IP, fora do Maranhão)
+type Problem = { title: string; detail: string; retry: boolean; fallback?: boolean };
+// Rota maior que isso a partir do GPS provavelmente é localização errada (comum em computador).
+const SUSPICIOUS_ROUTE_METERS = 80_000;
 
 export function Navigator({ stationId }: { stationId: string }) {
   const router = useRouter();
@@ -56,6 +59,7 @@ export function Navigator({ stationId }: { stationId: string }) {
 
   const attempts = useRef(0);
   const simRef = useRef(false);
+  const manualRef = useRef(false);
   const lastCalc = useRef(0);
   const offRoute = useRef(0);
   const calculating = useRef(false);
@@ -99,7 +103,8 @@ export function Navigator({ stationId }: { stationId: string }) {
     }
     const watch = navigator.geolocation.watchPosition(
       (pos) => {
-        if (simRef.current) return; // durante a simulação, quem move o carro é ela
+        // durante a simulação quem move o carro é ela; com partida manual, o GPS (errado) é ignorado
+        if (simRef.current || manualRef.current) return;
         setGpsError(null);
         setPosition({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
       },
@@ -131,10 +136,16 @@ export function Navigator({ stationId }: { stationId: string }) {
     return () => clearTimeout(timer);
   }, [route, problem]);
 
-  // Sem GPS: parte do centro de São Luís (bom para demonstrar no computador).
+  // Sem GPS, ou GPS do computador apontando para outro estado (localização pelo IP):
+  // parte do centro de São Luís e, daqui pra frente, ignora o GPS.
   function startFromCityCenter() {
+    manualRef.current = true;
+    attempts.current = 0;
     setManualOrigin(true);
     setGpsError(null);
+    setProblem(null);
+    setRoute(null);
+    setArrived(false);
     setPosition(FALLBACK_ORIGIN);
   }
 
@@ -275,6 +286,14 @@ export function Navigator({ stationId }: { stationId: string }) {
               <strong>{problem.title}.</strong> {problem.detail}
             </p>
           ) : null}
+          {!manualOrigin && !simulating && route.distanceMeters > SUSPICIOUS_ROUTE_METERS ? (
+            <div className="mb-3 rounded-xl bg-lane/25 p-3 text-sm text-ink">
+              <strong>Rota muito longa.</strong> Sua localização pode estar errada (comum no computador).
+              <button type="button" onClick={startFromCityCenter} className="ml-1 font-semibold text-brand-strong underline">
+                Partir do centro de São Luís
+              </button>
+            </div>
+          ) : null}
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-2xl font-extrabold text-brand-strong">
@@ -374,7 +393,7 @@ function Waiting({
         {message ? (
           <>
             <p className="font-semibold text-ink">{message}</p>
-            {gpsError ? (
+            {gpsError || problem?.fallback ? (
               <button
                 type="button"
                 onClick={onFallback}
@@ -412,7 +431,12 @@ function problemFor(error: unknown): Problem {
     case "STATION_NOT_FOUND":
       return { title: "Posto não encontrado", detail: "Ele pode ter saído do ar.", retry: false };
     case "ORIGIN_NOT_ROUTABLE":
-      return { title: "Sua posição está fora do mapa", detail: "A rota só funciona no Maranhão por enquanto.", retry: false };
+      return {
+        title: "Sua posição está fora do mapa",
+        detail: "A rota só funciona no Maranhão. No computador, a localização às vezes vem errada.",
+        retry: false,
+        fallback: true,
+      };
     case "DESTINATION_NOT_ROUTABLE":
     case "ROUTE_NOT_FOUND":
       return { title: "Não achei caminho de carro", detail: "Tente partir de outro ponto.", retry: false };
