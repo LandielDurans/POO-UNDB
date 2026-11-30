@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { List, LocateFixed, Maximize2, Navigation, X } from "lucide-react";
+import { List, LocateFixed, MapPin, Maximize2, Navigation, UserRound, X } from "lucide-react";
+import { getSession } from "@/lib/session";
 import { LogoMark } from "@/components/logo-mark";
 import { StationStatus } from "@/components/station-status";
 import { Spinner } from "@/components/ui/spinner";
@@ -111,25 +112,10 @@ export function StationsMapView() {
         />
       </div>
 
-      {/* Topo: marca, lista e escolha do combustível */}
+      {/* Topo, como no Google Maps: busca, lista, conta e escolha do combustível */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-col gap-2 px-3 pt-[max(12px,env(safe-area-inset-top))]">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-surface/95 p-2 shadow-lg ring-1 ring-line backdrop-blur">
-          <Link href="/" aria-label="FuelFinder, página inicial" className="shrink-0 rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-            <LogoMark className="h-9 w-9" />
-          </Link>
-          <div className="min-w-0 flex-1 leading-tight">
-            <h1 className="truncate font-display text-base font-bold text-ink">Postos no mapa</h1>
-            <p className="truncate text-xs text-muted">
-              {data === null ? "Carregando postos..." : `${points.length} postos · preço de hoje`}
-            </p>
-          </div>
-          <Link
-            href="/postos"
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-brand-strong ring-1 ring-line hover:bg-brand-soft"
-          >
-            <List className="h-4 w-4" aria-hidden="true" /> Lista
-          </Link>
-        </div>
+        <h1 className="sr-only">FuelFinder: postos de combustível no mapa</h1>
+        <SearchBar points={points} loading={data === null} onPick={setSelectedId} />
         <div role="radiogroup" aria-label="Combustível" className="pointer-events-auto -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {FUEL_CHOICES.map((f) => (
             <button
@@ -287,6 +273,99 @@ function SelectedStation({ point, fuel, distance, onClose }: { point: MapPoint; 
           Ver posto
         </Link>
       </div>
+    </div>
+  );
+}
+
+// Sem acento e minúsculo, para "renascenca" achar "Renascença"
+const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+// Barra de busca flutuante, como a do Google Maps: digita, escolhe o posto e o mapa vai até ele
+function SearchBar({ points, loading, onPick }: { points: MapPoint[]; loading: boolean; onPick: (id: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [logged, setLogged] = useState(false);
+  useEffect(() => setLogged(Boolean(getSession())), []);
+
+  const term = normalize(query.trim());
+  const matches = term
+    ? points
+        .filter(({ station }) =>
+          normalize(`${station.name} ${station.brand ?? ""} ${station.address.street} ${station.address.city}`).includes(term),
+        )
+        .slice(0, 6)
+    : [];
+
+  function pick(id: string) {
+    onPick(id);
+    setQuery("");
+    setOpen(false);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
+  return (
+    <div className="pointer-events-auto relative">
+      <div className="flex items-center gap-1 rounded-full bg-surface py-1.5 pl-2 pr-1.5 shadow-lg ring-1 ring-line">
+        <LogoMark className="h-8 w-8 shrink-0" />
+        <label htmlFor="busca-mapa" className="sr-only">
+          Buscar posto, rua ou bairro
+        </label>
+        <input
+          id="busca-mapa"
+          type="search"
+          autoComplete="off"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && matches[0]) pick(matches[0].station.id);
+            if (e.key === "Escape") setOpen(false);
+          }}
+          placeholder={loading ? "Carregando postos..." : "Buscar posto, rua ou bairro"}
+          className="h-10 min-w-0 flex-1 bg-transparent px-2 text-base text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query ? (
+          <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-sunk">
+            <X className="h-5 w-5" />
+          </button>
+        ) : null}
+        <Link href="/postos" aria-label="Ver lista de postos" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink hover:bg-sunk">
+          <List className="h-5 w-5" />
+        </Link>
+        <Link
+          href={logged ? "/conta" : "/login"}
+          aria-label={logged ? "Minha conta" : "Entrar"}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand hover:bg-brand-strong"
+        >
+          <UserRound className="h-5 w-5" />
+        </Link>
+      </div>
+
+      {open && term ? (
+        <ul className="mt-2 max-h-72 overflow-y-auto rounded-2xl bg-surface p-1 shadow-xl ring-1 ring-line">
+          {matches.length === 0 ? (
+            <li className="px-3 py-3 text-sm text-muted">Nenhum posto com “{query.trim()}”.</li>
+          ) : (
+            matches.map(({ station, price }) => (
+              <li key={station.id}>
+                <button type="button" onClick={() => pick(station.id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-sunk">
+                  <MapPin className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-ink">{station.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {station.address.street}, {station.address.city}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-display font-extrabold tabular-nums text-ink">{price != null ? formatPrice(price) : ""}</span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      ) : null}
     </div>
   );
 }

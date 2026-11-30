@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { StationsMapView } from "./stations-map-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Mapa de postos · FuelFinder" };
-
-// Mapa em tela cheia com todos os postos: o coração do app (achar o posto e ir até ele).
+// O mapa agora é a tela inicial; links antigos para /mapa continuam funcionando.
 export default function MapaPage() {
-  return <StationsMapView />;
+  redirect("/");
 }
