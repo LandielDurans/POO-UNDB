@@ -11,6 +11,7 @@ export function SiteHeader() {
     <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pt-6">
       <Logo />
       <nav className="flex items-center gap-1">
+        <Link href="/mapa" className={navLink}>Mapa</Link>
         <Link href="/postos" className={navLink}>Postos</Link>
         <Link href="/ranking" className={navLink}>Ranking</Link>
         <AccountLink />

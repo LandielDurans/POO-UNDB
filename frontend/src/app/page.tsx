@@ -14,21 +14,22 @@ export default function HomePage() {
     <CityHero
       nav={{
         links: [
+          { label: "Mapa", href: "/mapa" },
           { label: "Postos", href: "/postos" },
           { label: "Ranking", href: "/ranking" },
           { label: "Favoritos", href: "/favoritos" },
           { label: "Como funciona", href: "#como-funciona" },
         ],
         signIn: { label: "Minha conta", href: "/conta" },
-        cta: { label: "Buscar postos", hover: "Bora economizar", href: "/postos" },
+        cta: { label: "Abrir o mapa", hover: "Bora economizar", href: "/mapa" },
       }}
       copy={{
         headline: "Encha o tanque",
         phrases: ["no posto certo.", "perto de você.", "sem pagar caro.", "e gaste menos."],
         phraseEvery: 2.8,
         lede: "Nem sempre o posto mais barato é o que vale a pena. Toque no mapa para escolher um posto e segure o botão do celular para ir até lá.",
-        primary: { label: "Buscar postos", hover: "Bora economizar", href: "/postos" },
-        secondary: { label: "Criar conta", href: "/cadastro" },
+        primary: { label: "Ver postos no mapa", hover: "Achar o mais barato", href: "/mapa" },
+        secondary: { label: "Buscar por nome", href: "/postos" },
         note: "Grátis · direto no navegador · feito para o celular",
       }}
       live={{ places: ["São Luís", "Renascença", "Cohama", "Ponta d'Areia", "Calhau"], every: 3.2 }}

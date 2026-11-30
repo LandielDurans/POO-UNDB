@@ -41,3 +41,14 @@ export function nearbyStations(latitude: number, longitude: number, radiusKm = 1
   });
   return authJson<Station[]>("GET", `/api/v1/stations/nearby?${params}`);
 }
+
+// Todos os postos ativos, página por página (para o mapa, que mostra todos de uma vez).
+export async function listAllStations(signal?: AbortSignal) {
+  const all: Station[] = [];
+  for (let page = 0; page < 25; page++) {
+    const result = await searchStations("", page, signal);
+    all.push(...result.items);
+    if (result.items.length === 0 || all.length >= result.total) break;
+  }
+  return all;
+}

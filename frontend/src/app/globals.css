@@ -44,3 +44,26 @@ body {
   background-size: 28px 4px;
   border-radius: 2px;
 }
+
+/* Pins de preço do mapa de postos (components/stations-map.tsx) */
+.ff-pin-wrap { background: none; border: 0; }
+.ff-pin {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 5px 10px; border-radius: 999px;
+  font: 800 13px/1 var(--font-rubik), system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  color: oklch(var(--ink)); background: oklch(var(--surface));
+  border: 2px solid oklch(var(--brand));
+  box-shadow: 0 6px 14px -6px oklch(0.2 0.05 165 / 0.55);
+  transition: transform 150ms ease;
+}
+.ff-pin::after {
+  content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: oklch(var(--brand));
+}
+.ff-pin-cheap { background: oklch(var(--lane)); border-color: oklch(0.2 0.04 165); }
+.ff-pin-cheap::after { border-top-color: oklch(0.2 0.04 165); }
+.ff-pin-off { color: oklch(var(--muted)); background: oklch(var(--sunk)); border-color: oklch(var(--line)); }
+.ff-pin-off::after { border-top-color: oklch(var(--line)); }
+.ff-pin-on { transform: translateX(-50%) scale(1.15); background: oklch(var(--brand)); color: oklch(var(--on-brand)); border-color: oklch(var(--brand-strong)); }
+.ff-pin-on::after { border-top-color: oklch(var(--brand-strong)); }
