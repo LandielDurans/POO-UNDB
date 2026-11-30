@@ -1,6 +1,7 @@
 package br.com.fuelfinder.identity.adapter.out.persistence.jdbc;
 
 import br.com.fuelfinder.identity.application.model.ActiveSession;
+import br.com.fuelfinder.identity.application.model.SessionView;
 import br.com.fuelfinder.identity.application.model.VerificationTokenDigest;
 import br.com.fuelfinder.identity.application.port.out.SessionRepository;
 import br.com.fuelfinder.identity.domain.valueobject.UserId;
@@ -188,5 +189,55 @@ public class SessionPersistenceAdapter implements SessionRepository {
                 sessionId,
                 Timestamp.from(now)
         ));
+    }
+
+    @Override
+    public List<SessionView> activeFor(UserId userId, Instant now) {
+        Objects.requireNonNull(userId, "UserId nao pode ser nulo.");
+        Objects.requireNonNull(now, "Instante atual nao pode ser nulo.");
+
+        return jdbc.query(
+                """
+                SELECT id, created_at, last_refreshed_at, expires_at
+                FROM identity_sessions
+                WHERE user_id = ?
+                  AND revoked_at IS NULL
+                  AND expires_at > ?
+                ORDER BY last_refreshed_at DESC, id
+                """,
+                (rs, rowNum) -> new SessionView(
+                        rs.getObject("id", UUID.class),
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("last_refreshed_at").toInstant(),
+                        rs.getTimestamp("expires_at").toInstant()
+                ),
+                userId.value(),
+                Timestamp.from(now)
+        );
+    }
+
+    @Override
+    @Transactional
+    public boolean revokeOwned(UUID sessionId, UserId userId, Instant now) {
+        Objects.requireNonNull(sessionId, "SessionId nao pode ser nulo.");
+        Objects.requireNonNull(userId, "UserId nao pode ser nulo.");
+        Objects.requireNonNull(now, "Instante atual nao pode ser nulo.");
+
+        Timestamp time = Timestamp.from(now);
+
+        return jdbc.update(
+                """
+                UPDATE identity_sessions
+                SET revoked_at = GREATEST(?, created_at)
+                WHERE id = ?
+                  AND user_id = ?
+                  AND revoked_at IS NULL
+                  AND expires_at > ?
+                """,
+                time,
+                sessionId,
+                userId.value(),
+                time
+        ) == 1;
     }
 }

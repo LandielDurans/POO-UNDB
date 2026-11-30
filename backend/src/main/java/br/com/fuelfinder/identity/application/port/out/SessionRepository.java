@@ -1,10 +1,12 @@
 package br.com.fuelfinder.identity.application.port.out;
 
 import br.com.fuelfinder.identity.application.model.ActiveSession;
+import br.com.fuelfinder.identity.application.model.SessionView;
 import br.com.fuelfinder.identity.application.model.VerificationTokenDigest;
 import br.com.fuelfinder.identity.domain.valueobject.UserId;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -48,4 +50,13 @@ public interface SessionRepository {
     int revokeAllForUser(UserId userId, Instant now);
 
     boolean isActive(UUID sessionId, Instant now);
+
+    /** Sessoes nao revogadas e nao expiradas, a mais recente primeiro. */
+    List<SessionView> activeFor(UserId userId, Instant now);
+
+    /**
+     * Revoga a sessao so se for do usuario e estiver
+     * ativa: ninguem encerra a sessao de outro.
+     */
+    boolean revokeOwned(UUID sessionId, UserId userId, Instant now);
 }

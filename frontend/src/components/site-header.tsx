@@ -1,24 +1,20 @@
 import Link from "next/link";
+import { AccountLink } from "@/components/account-link";
 import { Logo } from "@/components/logo";
 
-// Cabeçalho simples das páginas abertas (home, postos).
+const navLink =
+  "rounded-full px-3 py-2 text-sm font-semibold text-ink transition-colors hover:bg-sunk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:px-4";
+
+// Cabeçalho das páginas abertas (home, postos, ranking).
 export function SiteHeader() {
   return (
-    <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pt-6">
+    <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pt-6">
       <Logo />
       <nav className="flex items-center gap-1">
-        <Link
-          href="/postos"
-          className="rounded-full px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-sunk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Postos
-        </Link>
-        <Link
-          href="/login"
-          className="rounded-full px-4 py-2 text-sm font-semibold text-brand-strong transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Entrar
-        </Link>
+        <Link href="/" className={navLink}>Mapa</Link>
+        <Link href="/postos" className={navLink}>Postos</Link>
+        <Link href="/ranking" className={navLink}>Ranking</Link>
+        <AccountLink />
       </nav>
     </header>
   );

@@ -27,11 +27,6 @@ body {
   @apply bg-canvas font-sans text-ink antialiased;
 }
 
-/*
-  Intro (components/intro.tsx). Só transform e opacity: a placa de vídeo anima
-  sem recalcular o layout, então fica liso até em celular simples.
-  Curva ease-out: começa rápido e desacelera, como um objeto real caindo.
-*/
 /* Verde com luz no centro e bordas mais escuras, como um holofote suave.
    Usado na intro e no topo das telas de conta. */
 .brand-glow {
@@ -42,38 +37,6 @@ body {
   );
 }
 
-.intro {
-  animation: intro-sair 400ms cubic-bezier(0.4, 0, 1, 1) 2000ms forwards;
-}
-.intro-gota {
-  animation: intro-cair 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.intro-nome {
-  animation: intro-subir 500ms cubic-bezier(0.22, 1, 0.36, 1) 650ms both;
-}
-.intro-frase {
-  animation: intro-subir 500ms cubic-bezier(0.22, 1, 0.36, 1) 850ms both;
-}
-
-@keyframes intro-cair {
-  0% { transform: translateY(-60vh) scale(0.7); opacity: 0; }
-  55% { transform: translateY(0) scale(1.08, 0.92); opacity: 1; }
-  75% { transform: translateY(-10px) scale(0.98, 1.02); }
-  100% { transform: translateY(0) scale(1); }
-}
-@keyframes intro-subir {
-  from { transform: translateY(12px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-@keyframes intro-sair {
-  to { opacity: 0; transform: scale(1.04); visibility: hidden; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .intro { display: none; }
-}
-
 /* Faixa tracejada amarela, lembrando a pintura de estrada. Elemento de marca. */
 .lane-line {
   height: 4px;
@@ -81,3 +44,36 @@ body {
   background-size: 28px 4px;
   border-radius: 2px;
 }
+
+/* Pins de preço do mapa de postos (components/stations-map.tsx) */
+.ff-pin-wrap { background: none; border: 0; }
+.ff-pin {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 5px 10px; border-radius: 999px;
+  font: 800 13px/1 var(--font-rubik), system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  color: oklch(var(--ink)); background: oklch(var(--surface));
+  border: 2px solid oklch(var(--brand));
+  box-shadow: 0 6px 14px -6px oklch(0.2 0.05 165 / 0.55);
+  transition: transform 150ms ease;
+}
+.ff-pin::after {
+  content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: oklch(var(--brand));
+}
+.ff-pin-cheap { background: oklch(var(--lane)); border-color: oklch(0.2 0.04 165); }
+.ff-pin-cheap::after { border-top-color: oklch(0.2 0.04 165); }
+.ff-pin-off { color: oklch(var(--muted)); background: oklch(var(--sunk)); border-color: oklch(var(--line)); }
+.ff-pin-off::after { border-top-color: oklch(var(--line)); }
+.ff-pin-on { transform: translateX(-50%) scale(1.15); background: oklch(var(--brand)); color: oklch(var(--on-brand)); border-color: oklch(var(--brand-strong)); }
+.ff-pin-on::after { border-top-color: oklch(var(--brand-strong)); }
+
+/* Intro rápida da tela inicial (components/map-splash.tsx). Só transform e opacity. */
+.map-splash { animation: map-splash-out 350ms cubic-bezier(0.4, 0, 1, 1) 1500ms forwards; cursor: pointer; }
+.map-splash-logo { animation: map-splash-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.map-splash-road { border-top: 3px dashed oklch(var(--lane)); }
+.map-splash-car { left: 0; animation: map-splash-drive 1.3s cubic-bezier(0.65, 0, 0.35, 1) 150ms both; }
+@keyframes map-splash-in { from { transform: translateY(-40px) scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes map-splash-drive { from { left: 0; } to { left: 100%; } }
+@keyframes map-splash-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .map-splash { display: none; } }

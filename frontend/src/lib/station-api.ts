@@ -1,4 +1,4 @@
-import { getJson } from "@/lib/api";
+import { authJson, getJson } from "@/lib/api";
 import type { Station, StationPage } from "@/types/station";
 
 export const PAGE_SIZE = 20;
@@ -29,4 +29,26 @@ export async function searchSimilar(words: string[], signal?: AbortSignal) {
 
 export function getStation(id: string) {
   return getJson<Station>(`/api/v1/stations/${encodeURIComponent(id)}`);
+}
+
+// Postos mais perto de uma posição (exige login). A posição não fica salva no backend.
+export function nearbyStations(latitude: number, longitude: number, radiusKm = 15) {
+  const params = new URLSearchParams({
+    latitude: latitude.toFixed(5),
+    longitude: longitude.toFixed(5),
+    radiusKm: String(radiusKm),
+    limit: "20",
+  });
+  return authJson<Station[]>("GET", `/api/v1/stations/nearby?${params}`);
+}
+
+// Todos os postos ativos, página por página (para o mapa, que mostra todos de uma vez).
+export async function listAllStations(signal?: AbortSignal) {
+  const all: Station[] = [];
+  for (let page = 0; page < 25; page++) {
+    const result = await searchStations("", page, signal);
+    all.push(...result.items);
+    if (result.items.length === 0 || all.length >= result.total) break;
+  }
+  return all;
 }

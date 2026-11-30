@@ -6,6 +6,7 @@ import br.com.fuelfinder.fuel.domain.enums.FuelType;
 import br.com.fuelfinder.fuel.domain.model.StationFuel;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,8 @@ public interface StationFuelRepository {
     Optional<StationFuel> find(UUID stationId, FuelType fuel);
 
     List<StationFuel> findAll(UUID stationId);
+
+    List<StationFuel> findAllByStations(Collection<UUID> stationIds);
 
     /**
      * Grava o preco, o historico e, se houver, a auditoria

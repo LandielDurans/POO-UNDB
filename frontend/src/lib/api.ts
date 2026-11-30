@@ -29,12 +29,18 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     throw new ApiError(response.status, problem);
   }
 
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  // Respostas sem corpo (204, e 202 do pedido de nova senha) devolvem undefined.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return request<T>(path, { signal });
+}
+
+// GET público que manda o token quando a pessoa está logada (ex.: marca "mine" nas avaliações).
+export function getJsonMaybeAuth<T>(path: string): Promise<T> {
+  return getSession() ? authRequest<T>(path).catch(() => request<T>(path, {})) : request<T>(path, {});
 }
 
 // POST com JSON. Respostas sem corpo (204) devolvem undefined.
@@ -43,6 +49,24 @@ export function postJson<T>(path: string, body: unknown): Promise<T> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+}
+
+export function authPostJson<T>(path: string, body: unknown): Promise<T> {
+  return authRequest<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Rota protegida com qualquer método; body opcional vai como JSON.
+export function authJson<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+  return authRequest<T>(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
 }
 

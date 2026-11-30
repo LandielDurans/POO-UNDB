@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { FavoriteButton } from "@/components/favorite-button";
+import { FuelPrices } from "@/components/fuel-prices";
+import { PriceHistory } from "@/components/price-history";
+import { StationReviews } from "@/components/station-reviews";
 import { StationCover } from "@/components/station-cover";
 import { StationStatus } from "@/components/station-status";
 import { primaryButton } from "@/components/ui/button";
@@ -33,7 +37,11 @@ export function StationDetails({ id }: { id: string }) {
   );
 
   useEffect(() => load(false), [load]);
-  useAutoRefresh(() => load(true));
+  const [refreshKey, setRefreshKey] = useState(0);
+  useAutoRefresh(() => {
+    load(true);
+    setRefreshKey((k) => k + 1);
+  });
 
   if (state.kind === "loading") {
     return (
@@ -63,8 +71,6 @@ export function StationDetails({ id }: { id: string }) {
   }
 
   const { station } = state;
-  const { latitude, longitude } = station.location;
-  const destination = `${latitude},${longitude}`;
 
   return (
     <article>
@@ -82,7 +88,10 @@ export function StationDetails({ id }: { id: string }) {
           <h1 className="text-3xl font-bold tracking-tight text-ink">{station.name}</h1>
           {station.brand ? <p className="mt-1 font-medium text-brand-strong">{station.brand}</p> : null}
         </div>
-        <StationStatus status={station.operatingStatus} />
+        <div className="flex items-center gap-2">
+          <StationStatus status={station.operatingStatus} />
+          <FavoriteButton stationId={station.id} />
+        </div>
       </div>
 
       {station.temporaryClosure ? (
@@ -91,7 +100,11 @@ export function StationDetails({ id }: { id: string }) {
         </p>
       ) : null}
 
-      <dl className="mt-6 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+      <FuelPrices stationId={station.id} refreshKey={refreshKey} />
+      <PriceHistory stationId={station.id} />
+
+      <h2 className="mt-8 text-xl font-bold text-ink">Sobre o posto</h2>
+      <dl className="mt-3 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
         <div className="px-5 py-4">
           <dt className="text-sm text-muted">Endereço</dt>
           <dd className="font-semibold text-ink">
@@ -108,25 +121,12 @@ export function StationDetails({ id }: { id: string }) {
         </div>
       </dl>
 
-      {/* Por enquanto a rota abre no app de mapa do celular. A rota dentro do FuelFinder vem com o módulo de navegação. */}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <a
-          href={`https://waze.com/ul?ll=${encodeURIComponent(destination)}&navigate=yes`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${primaryButton} flex-1`}
-        >
-          Ir com Waze
-        </a>
-        <a
-          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-12 flex-1 items-center justify-center rounded-full px-5 font-semibold text-brand-strong ring-1 ring-line transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Ir com Google Maps
-        </a>
-      </div>
+      {/* Navegação curva a curva dentro do próprio app (mapa, GPS e voz). Precisa de login. */}
+      <Link href={`/postos/${station.id}/rota`} className={`${primaryButton} mt-6 w-full`}>
+        Ir até lá
+      </Link>
+
+      <StationReviews stationId={station.id} />
     </article>
   );
 }

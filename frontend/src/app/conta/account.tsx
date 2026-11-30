@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { EditName, MySessions } from "@/components/account-sections";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, primaryButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { getMe, logout, logoutAll } from "@/lib/identity-api";
@@ -75,13 +77,42 @@ export function Account() {
       <dl className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line sm:bg-sunk">
         <div className="px-5 py-4">
           <dt className="text-sm text-muted">Nome</dt>
-          <dd className="font-semibold text-ink">{user.name}</dd>
+          <dd className="flex flex-wrap items-center justify-between gap-2 font-semibold text-ink">
+            {user.name}
+            <EditName user={user} onSaved={setUser} />
+          </dd>
         </div>
         <div className="px-5 py-4">
           <dt className="text-sm text-muted">E-mail</dt>
           <dd className="break-all font-semibold text-ink">{user.email}</dd>
         </div>
       </dl>
+
+      <nav className="grid gap-3 sm:grid-cols-2">
+        {user.roles.some((r) => r === "ADMIN" || r === "SUPER_ADMIN") ? (
+          <>
+            <Link href="/admin/postos" className={`${primaryButton} bg-ink hover:bg-ink/90`}>
+              Administrar postos
+            </Link>
+            <Link href="/admin/usuarios" className={`${primaryButton} bg-ink hover:bg-ink/90`}>
+              Administrar usuários
+            </Link>
+          </>
+        ) : null}
+        {user.roles.includes("STATION_MANAGER") ? (
+          <Link href="/gerente" className={`${primaryButton} bg-ink hover:bg-ink/90 sm:col-span-2`}>
+            Meu posto (preços)
+          </Link>
+        ) : null}
+        <Link href="/favoritos" className="inline-flex h-12 items-center justify-center rounded-full font-semibold text-ink ring-1 ring-line hover:bg-sunk">
+          ♥ Favoritos
+        </Link>
+        <Link href="/ranking" className="inline-flex h-12 items-center justify-center rounded-full font-semibold text-ink ring-1 ring-line hover:bg-sunk">
+          Ranking de postos
+        </Link>
+      </nav>
+
+      <MySessions />
 
       <div className="flex flex-col gap-3">
         <Button type="button" onClick={() => handleLogout(false)} loading={leaving}>

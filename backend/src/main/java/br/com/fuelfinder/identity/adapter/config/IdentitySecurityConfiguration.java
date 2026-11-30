@@ -53,10 +53,16 @@ public class IdentitySecurityConfiguration {
             "/api/v1/auth/verify-email",
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
-            "/api/v1/auth/logout"
+            "/api/v1/auth/logout",
+            "/api/v1/auth/password-reset",
+            "/api/v1/auth/password-reset/confirm"
     };
 
     private static final String ADMIN_ROUTES = "/api/v1/admin/**";
+
+    // Promover e rebaixar ADMIN (2.2): so o SUPER_ADMIN.
+    // Precisa vir antes de ADMIN_ROUTES.
+    private static final String ADMIN_ROLE_ROUTE = "/api/v1/admin/users/{id}/admin-role";
 
     private static final String[] API_DOCS = {
             "/v3/api-docs/**",
@@ -146,6 +152,7 @@ public class IdentitySecurityConfiguration {
                             .permitAll()
                             .requestMatchers(API_DOCS).permitAll()
                             .requestMatchers("/error").permitAll()
+                            .requestMatchers(ADMIN_ROLE_ROUTE).hasRole("SUPER_ADMIN")
                             .requestMatchers(ADMIN_ROUTES).hasRole("ADMIN");
 
                     // Rotas publicas declaradas pelos modulos.
